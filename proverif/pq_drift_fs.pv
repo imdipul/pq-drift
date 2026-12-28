@@ -1,0 +1,113 @@
+(* ========================================================================= *)
+(* PQ-DRIFT: Post-Quantum Forward Secrecy (PQ-FS) Model                      *)
+(* Phase 0: Epoch e0 completes, protects secret_past_payload under K_e0,     *)
+(*          ratchets to K_e1 via fresh ML-KEM encapsulation, zeroizes K_e0.  *)
+(* Phase 1: Adversary compromises current device ratchet state K_e1.         *)
+(* Goal:    secret_past_payload remains confidential against HNDL + state    *)
+(*          compromise of K_e1.                                              *)
+(* ========================================================================= *)
+
+free c : channel.
+
+type skey.
+type pkey.
+type kem_rand.
+type kem_ct.
+type kem_ss.
+type key.
+type tag256.
+type tag32.
+
+fun pk(skey) : pkey.
+fun encaps_ct(pkey, kem_rand) : kem_ct.
+fun encaps_ss(pkey, kem_rand) : kem_ss.
+fun decaps(skey, kem_ct) : kem_ss.
+equation forall sk:skey, r:kem_rand;
+  decaps(sk, encaps_ct(pk(sk), r)) = encaps_ss(pk(sk), r).
+
+fun hash(bitstring) : bitstring.
+fun hkdf_extract(key, bitstring) : key.
+fun hkdf_expand(key, bitstring) : key.
+fun hmac(key, bitstring) : tag256.
+fun trunc4(tag256) : tag32.
+fun aead_enc(key, bitstring) : bitstring.
+reduc forall k:key, m:bitstring;
+  aead_dec(k, aead_enc(k, m)) = m.
+
+const LABEL_MAC     : bitstring.
+const LABEL_APP     : bitstring.
+const LABEL_CONFIRM : bitstring.
+
+event FS_Epoch0_Done(bitstring).
+event FS_StateLeaked(key).
+
+free secret_past_payload : bitstring [private].
+
+(* PQ-FS Query: Past epoch payload remains secret even after K_e1 leaks in phase 1 *)
+query attacker(secret_past_payload).
+
+(* Non-vacuity reachability checks (MUST return false) *)
+query e:bitstring; event(FS_Epoch0_Done(e)).
+query k:key; event(FS_StateLeaked(k)).
+
+let Device_FS(K_init:key, pk_NS:pkey) =
+  (* --- Epoch e0 (pre-compromise) --- *)
+  new e0 : bitstring;
+  new r0 : kem_rand;
+  let ct0 = encaps_ct(pk_NS, r0) in
+  let ss0 = encaps_ss(pk_NS, r0) in
+  let mac0 = trunc4(hmac(hkdf_expand(K_init, LABEL_MAC), (e0, ct0))) in
+  out(c, (e0, ct0, mac0));
+
+  let K_e0 = hkdf_extract(K_init, (ss0, hash((ct0, e0, pk_NS)))) in
+  in(c, (=e0, tag0:tag256));
+  if tag0 = hmac(K_e0, (LABEL_CONFIRM, e0, hash((ct0, pk_NS)))) then
+  (
+    (* Protect past payload under K_e0 *)
+    out(c, aead_enc(hkdf_expand(K_e0, LABEL_APP), secret_past_payload));
+    event FS_Epoch0_Done(e0);
+
+    (* --- Epoch e1: Ratchet forward & zeroize K_e0, ss0, K_init --- *)
+    new e1 : bitstring;
+    new r1 : kem_rand;
+    let ct1 = encaps_ct(pk_NS, r1) in
+    let ss1 = encaps_ss(pk_NS, r1) in
+    let mac1 = trunc4(hmac(hkdf_expand(K_e0, LABEL_MAC), (e1, ct1))) in
+    out(c, (e1, ct1, mac1));
+    let K_e1 = hkdf_extract(K_e0, (ss1, hash((ct1, e1, pk_NS)))) in
+    in(c, (=e1, tag1:tag256));
+    if tag1 = hmac(K_e1, (LABEL_CONFIRM, e1, hash((ct1, pk_NS)))) then
+    (
+      (* Phase 1: Compromise of current device ratchet key K_e1 *)
+      phase 1;
+      event FS_StateLeaked(K_e1);
+      out(c, K_e1)
+    )
+  ).
+
+let Server_FS(K_init:key, sk_NS:skey) =
+  let pk_NS = pk(sk_NS) in
+  (* Epoch e0 *)
+  in(c, (e0:bitstring, ct0:kem_ct, mac0:tag32));
+  if mac0 = trunc4(hmac(hkdf_expand(K_init, LABEL_MAC), (e0, ct0))) then
+  (
+    let ss0 = decaps(sk_NS, ct0) in
+    let K_e0 = hkdf_extract(K_init, (ss0, hash((ct0, e0, pk_NS)))) in
+    out(c, (e0, hmac(K_e0, (LABEL_CONFIRM, e0, hash((ct0, pk_NS))))));
+
+    (* Epoch e1 *)
+    in(c, (e1:bitstring, ct1:kem_ct, mac1:tag32));
+    if mac1 = trunc4(hmac(hkdf_expand(K_e0, LABEL_MAC), (e1, ct1))) then
+    (
+      let ss1 = decaps(sk_NS, ct1) in
+      let K_e1 = hkdf_extract(K_e0, (ss1, hash((ct1, e1, pk_NS)))) in
+      out(c, (e1, hmac(K_e1, (LABEL_CONFIRM, e1, hash((ct1, pk_NS))))))
+    )
+  ).
+
+process
+  new sk_NS : skey;
+  let pk_NS = pk(sk_NS) in
+  out(c, pk_NS);
+  new K_init : key;
+  ( (!Device_FS(K_init, pk_NS)) | (!Server_FS(K_init, sk_NS)) )

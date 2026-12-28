@@ -1,0 +1,239 @@
+(* ========================================================================= *)
+(* PQ-DRIFT: Duty-Cycle-Amortized Rateless Post-Quantum Key Establishment    *)
+(* Core Symbolic Security Model (Unbounded Sessions, Mode A & Mode D,        *)
+(* with prev_epoch Grace-Window KeyConfirm Re-emission on Downlink Erasure)  *)
+(* Target Venue: IEEE Internet of Things Journal (IoT-J)                     *)
+(* Tool: ProVerif 2.05 (Applied Pi-Calculus, Dolev-Yao + HNDL Adversary)     *)
+(* ========================================================================= *)
+
+(* Public LoRaWAN RF channel (EU868 Class A uplink + RX1/RX2 downlink) *)
+free c : channel.
+
+(* Cryptographic types *)
+type skey.
+type pkey.
+type kem_rand.
+type kem_ct.
+type kem_ss.
+type key.
+type tag256.
+type tag32.
+type coeff.
+
+(* --- 1. NIST FIPS 203 ML-KEM (IND-CCA2 Symbolic Model) --- *)
+fun pk(skey) : pkey.
+fun encaps_ct(pkey, kem_rand) : kem_ct.
+fun encaps_ss(pkey, kem_rand) : kem_ss.
+fun decaps(skey, kem_ct) : kem_ss.
+equation forall sk:skey, r:kem_rand;
+  decaps(sk, encaps_ct(pk(sk), r)) = encaps_ss(pk(sk), r).
+
+(* --- 2. HKDF-SHA256 & Cryptographic Hash --- *)
+fun hash(bitstring) : bitstring.
+fun hkdf_extract(key, bitstring) : key.
+fun hkdf_expand(key, bitstring) : key.
+
+(* Domain separation labels *)
+const LABEL_MAC     : bitstring.
+const LABEL_APP     : bitstring.
+const LABEL_CONFIRM : bitstring.
+const LABEL_MODE_A  : bitstring.
+const LABEL_MODE_D  : bitstring.
+const LABEL_EPOCH_NEXT : bitstring.
+
+(* --- 3. HMAC-SHA256 (Full 256-bit) & 4-Byte Truncated Anti-DCE MAC --- *)
+fun hmac(key, bitstring) : tag256.
+fun trunc4(tag256) : tag32.
+
+(* --- 4. Authenticated Encryption for LoRaWAN Telemetry (AEAD) --- *)
+fun aead_enc(key, bitstring) : bitstring.
+reduc forall k:key, m:bitstring;
+  aead_dec(k, aead_enc(k, m)) = m.
+
+(* --- 5. Systematic RLNC over F_{2^8} (Representative Rank K=2 Model) --- *)
+fun rlnc_encode(kem_ct, coeff) : bitstring.
+fun rlnc_decode(bitstring, coeff, bitstring, coeff) : kem_ct.
+equation forall ct:kem_ct, g1:coeff, g2:coeff;
+  rlnc_decode(rlnc_encode(ct, g1), g1, rlnc_encode(ct, g2), g2) = ct.
+
+(* --- 6. Security Events --- *)
+event ED_Sends_Symbol(bitstring, bitstring, bitstring).
+event NS_Accepts_Symbol(bitstring, bitstring, bitstring).
+event ED_Sends_Telemetry(bitstring, bitstring).
+event NS_Accepts_Telemetry(bitstring, bitstring).
+event NS_Commits_Epoch(bitstring, key).
+event NS_Reemits_KeyConfirm(bitstring, key).
+event ED_Accepts_Epoch(bitstring, key).
+event NS_Erases_PrevEpoch(bitstring, key).
+
+(* --- 7. Secret Payloads Protected by PQ-DRIFT --- *)
+free secret_telem_modeA : bitstring [private].
+free secret_payload_next : bitstring [private].
+
+(* ========================================================================= *)
+(* SECURITY QUERIES                                                          *)
+(* ========================================================================= *)
+
+(* Q1a: Direct Next-Epoch Session Key Secrecy (HNDL Adversary) *)
+query secret K_next.
+
+(* Q1b: Post-Quantum Encrypted Payload Secrecy under K_{e+1} *)
+query attacker(secret_payload_next).
+
+(* Q2: Mode-A Piggybacked Telemetry Confidentiality *)
+query attacker(secret_telem_modeA).
+
+(* Q3: Injective Key Confirmation & Replay Protection (ED -> NS) *)
+query e:bitstring, k:key;
+  inj-event(ED_Accepts_Epoch(e, k)) ==> inj-event(NS_Commits_Epoch(e, k)).
+
+(* Q4: Anti-DCE Per-Symbol Authenticity (Early-Drop Filter) *)
+query e:bitstring, idx:bitstring, sym:bitstring;
+  event(NS_Accepts_Symbol(e, idx, sym)) ==> event(ED_Sends_Symbol(e, idx, sym)).
+
+(* Q5: Mode-A Telemetry Authenticity *)
+query e:bitstring, t:bitstring;
+  event(NS_Accepts_Telemetry(e, t)) ==> event(ED_Sends_Telemetry(e, t)).
+
+(* Q6: Grace-Window KeyConfirm Re-emission Authenticity *)
+query e:bitstring, k:key;
+  event(NS_Reemits_KeyConfirm(e, k)) ==> event(NS_Commits_Epoch(e, k)).
+
+(* Q7: prev_epoch Secure Erasure Only After Authentic Epoch e+1 Frame *)
+query e:bitstring, k:key;
+  event(NS_Erases_PrevEpoch(e, k)) ==> event(ED_Accepts_Epoch(e, k)).
+
+(* --- Non-Vacuity / Reachability Sanity Checks (all MUST return false) --- *)
+query e:bitstring, idx:bitstring, sym:bitstring;
+  event(ED_Sends_Symbol(e, idx, sym)).
+query e:bitstring, idx:bitstring, sym:bitstring;
+  event(NS_Accepts_Symbol(e, idx, sym)).
+query e:bitstring, k:key;
+  event(NS_Commits_Epoch(e, k)).
+query e:bitstring, k:key;
+  event(NS_Reemits_KeyConfirm(e, k)).
+query e:bitstring, k:key;
+  event(ED_Accepts_Epoch(e, k)).
+query e:bitstring, k:key;
+  event(NS_Erases_PrevEpoch(e, k)).
+
+(* ========================================================================= *)
+(* PROTOCOL PROCESSES: END-DEVICE (ED) & NETWORK SERVER (NS)                 *)
+(* ========================================================================= *)
+
+let EndDevice(K_e:key, pk_NS:pkey) =
+  new e : bitstring;
+  new r : kem_rand;
+  new g1 : coeff;
+  new g2 : coeff;
+  new g3 : coeff;
+  new idx1 : bitstring;
+  new idx2 : bitstring;
+  new idx3 : bitstring;
+
+  (* Derive epoch subkeys from current hybrid ratchet key K_e *)
+  let K_mac = hkdf_expand(K_e, LABEL_MAC) in
+  let K_app = hkdf_expand(K_e, LABEL_APP) in
+
+  (* Unidirectional ML-KEM encapsulation to semi-static pk_NS *)
+  let ct = encaps_ct(pk_NS, r) in
+  let ss = encaps_ss(pk_NS, r) in
+
+  (* Generate S-RLNC coded symbols (16-bit SymIdx) *)
+  let sym1 = rlnc_encode(ct, g1) in
+  let sym2 = rlnc_encode(ct, g2) in
+  let sym3 = rlnc_encode(ct, g3) in
+
+  (* Frame 1 (Mode A): Telemetry piggybacked with coded symbol 1 + 4B anti-DCE MAC *)
+  let enc_telem = aead_enc(K_app, secret_telem_modeA) in
+  let mac1 = trunc4(hmac(K_mac, (LABEL_MODE_A, e, idx1, g1, sym1, enc_telem))) in
+  event ED_Sends_Telemetry(e, secret_telem_modeA);
+  event ED_Sends_Symbol(e, idx1, sym1);
+  out(c, (LABEL_MODE_A, e, idx1, g1, sym1, enc_telem, mac1));
+
+  (* Frame 2 (Mode D): Dedicated coded symbol 2 + 4B anti-DCE MAC *)
+  let mac2 = trunc4(hmac(K_mac, (LABEL_MODE_D, e, idx2, g2, sym2))) in
+  event ED_Sends_Symbol(e, idx2, sym2);
+  out(c, (LABEL_MODE_D, e, idx2, g2, sym2, mac2));
+
+  (* Compute candidate next-epoch hybrid ratchet key K_{e+1} *)
+  let K_next = hkdf_extract(K_e, (ss, hash((ct, e, pk_NS)))) in
+  let K_next_mac = hkdf_expand(K_next, LABEL_MAC) in
+  let K_next_app = hkdf_expand(K_next, LABEL_APP) in
+  let expected_confirm = hmac(K_next, (LABEL_CONFIRM, e, hash((ct, pk_NS)))) in
+
+  (* Simulate downlink erasure: ED emits follow-up epoch-e symbol if first KeyConfirm lost *)
+  let mac3 = trunc4(hmac(K_mac, (LABEL_MODE_D, e, idx3, g3, sym3))) in
+  event ED_Sends_Symbol(e, idx3, sym3);
+  out(c, (LABEL_MODE_D, e, idx3, g3, sym3, mac3));
+
+  (* Receive either initial or grace-window re-emitted downlink KeyConfirm_NS *)
+  in(c, (=e, tag_ns:tag256));
+  if tag_ns = expected_confirm then
+  (
+    event ED_Accepts_Epoch(e, K_next);
+    (* Transmit first epoch e+1 frame authenticated under K_{e+1}, triggering prev_epoch erasure *)
+    let ct_next = aead_enc(K_next_app, secret_payload_next) in
+    let mac_next = trunc4(hmac(K_next_mac, (LABEL_EPOCH_NEXT, e, ct_next))) in
+    out(c, (LABEL_EPOCH_NEXT, e, ct_next, mac_next))
+  ).
+
+let NetworkServer(K_e:key, sk_NS:skey) =
+  let pk_NS = pk(sk_NS) in
+  let K_mac = hkdf_expand(K_e, LABEL_MAC) in
+  let K_app = hkdf_expand(K_e, LABEL_APP) in
+
+  (* Receive Frame 1 (Mode A) & apply 4B anti-DCE early-drop filter *)
+  in(c, (=LABEL_MODE_A, e:bitstring, idx1:bitstring, g1:coeff, sym1:bitstring, enc_telem:bitstring, mac1:tag32));
+  if mac1 = trunc4(hmac(K_mac, (LABEL_MODE_A, e, idx1, g1, sym1, enc_telem))) then
+  (
+    event NS_Accepts_Symbol(e, idx1, sym1);
+    let telem = aead_dec(K_app, enc_telem) in
+    event NS_Accepts_Telemetry(e, telem);
+
+    (* Receive Frame 2 (Mode D) & apply 4B anti-DCE early-drop filter *)
+    in(c, (=LABEL_MODE_D, =e, idx2:bitstring, g2:coeff, sym2:bitstring, mac2:tag32));
+    if mac2 = trunc4(hmac(K_mac, (LABEL_MODE_D, e, idx2, g2, sym2))) then
+    (
+      event NS_Accepts_Symbol(e, idx2, sym2);
+
+      (* Rank K reached: Gaussian elimination over F_{2^8} & ML-KEM decapsulation *)
+      let ct_rec = rlnc_decode(sym1, g1, sym2, g2) in
+      let ss_rec = decaps(sk_NS, ct_rec) in
+
+      (* Continuous hybrid ratchet transition + prev_epoch grace-window retention *)
+      let K_next = hkdf_extract(K_e, (ss_rec, hash((ct_rec, e, pk_NS)))) in
+      let K_next_mac = hkdf_expand(K_next, LABEL_MAC) in
+      let tag_ns = hmac(K_next, (LABEL_CONFIRM, e, hash((ct_rec, pk_NS)))) in
+      event NS_Commits_Epoch(e, K_next);
+
+      (* Initial downlink KeyConfirm_NS (may be erased by RF channel/half-duplex) *)
+      out(c, (e, tag_ns));
+
+      (* Grace-window handler: if another valid epoch-e symbol arrives, verify under prev_epoch.K_mac and re-emit KeyConfirm_NS *)
+      (
+        in(c, (=LABEL_MODE_D, =e, idx3:bitstring, g3:coeff, sym3:bitstring, mac3:tag32));
+        if mac3 = trunc4(hmac(K_mac, (LABEL_MODE_D, e, idx3, g3, sym3))) then
+        (
+          event NS_Accepts_Symbol(e, idx3, sym3);
+          event NS_Reemits_KeyConfirm(e, K_next);
+          out(c, (e, tag_ns))
+        )
+      ) | (
+        (* Upon receiving first valid frame authenticated under K_{e+1}, securely erase prev_epoch *)
+        in(c, (=LABEL_EPOCH_NEXT, =e, ct_next:bitstring, mac_next:tag32));
+        if mac_next = trunc4(hmac(K_next_mac, (LABEL_EPOCH_NEXT, e, ct_next))) then
+        (
+          event NS_Erases_PrevEpoch(e, K_next)
+        )
+      )
+    )
+  ).
+
+(* Main process: Unbounded parallel sessions *)
+process
+  new sk_NS : skey;
+  let pk_NS = pk(sk_NS) in
+  out(c, pk_NS);
+  new K_init : key;
+  ( (!EndDevice(K_init, pk_NS)) | (!NetworkServer(K_init, sk_NS)) )

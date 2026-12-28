@@ -1,0 +1,2063 @@
+=== pq_drift.pv (386.5 ms) ===
+Linear part: No equation.
+Convergent part:
+decaps(sk,encaps_ct(pk(sk),r)) = encaps_ss(pk(sk),r)
+rlnc_decode(rlnc_encode(ct,g1),g1,rlnc_encode(ct,g2),g2) = ct
+Completing equations...
+Completed equations:
+rlnc_decode(rlnc_encode(ct,g1),g1,rlnc_encode(ct,g2),g2) = ct
+decaps(sk,encaps_ct(pk(sk),r)) = encaps_ss(pk(sk),r)
+Process 0 (that is, the initial process):
+{1}new sk_NS: skey;
+{2}let pk_NS: pkey = pk(sk_NS) in
+{3}out(c, pk_NS);
+{4}new K_init: key;
+(
+    {5}!
+    {6}let K_e: key = K_init in
+    {7}new e: bitstring;
+    {8}new r: kem_rand;
+    {9}new g1: coeff;
+    {10}new g2: coeff;
+    {11}new g3: coeff;
+    {12}new idx1: bitstring;
+    {13}new idx2: bitstring;
+    {14}new idx3: bitstring;
+    {15}let K_mac: key = hkdf_expand(K_e,LABEL_MAC) in
+    {16}let K_app: key = hkdf_expand(K_e,LABEL_APP) in
+    {17}let ct: kem_ct = encaps_ct(pk_NS,r) in
+    {18}let ss: kem_ss = encaps_ss(pk_NS,r) in
+    {19}let sym1: bitstring = rlnc_encode(ct,g1) in
+    {20}let sym2: bitstring = rlnc_encode(ct,g2) in
+    {21}let sym3: bitstring = rlnc_encode(ct,g3) in
+    {22}let enc_telem: bitstring = aead_enc(K_app,secret_telem_modeA) in
+    {23}let mac1: tag32 = trunc4(hmac(K_mac,(LABEL_MODE_A,e,idx1,g1,sym1,enc_telem))) in
+    {24}event ED_Sends_Telemetry(e,secret_telem_modeA);
+    {25}event ED_Sends_Symbol(e,idx1,sym1);
+    {26}out(c, (LABEL_MODE_A,e,idx1,g1,sym1,enc_telem,mac1));
+    {27}let mac2: tag32 = trunc4(hmac(K_mac,(LABEL_MODE_D,e,idx2,g2,sym2))) in
+    {28}event ED_Sends_Symbol(e,idx2,sym2);
+    {29}out(c, (LABEL_MODE_D,e,idx2,g2,sym2,mac2));
+    {30}let K_next: key = hkdf_extract(K_e,(ss,hash((ct,e,pk_NS)))) in
+    {31}let K_next_mac: key = hkdf_expand(K_next,LABEL_MAC) in
+    {32}let K_next_app: key = hkdf_expand(K_next,LABEL_APP) in
+    {33}let expected_confirm: tag256 = hmac(K_next,(LABEL_CONFIRM,e,hash((ct,pk_NS)))) in
+    {34}let mac3: tag32 = trunc4(hmac(K_mac,(LABEL_MODE_D,e,idx3,g3,sym3))) in
+    {35}event ED_Sends_Symbol(e,idx3,sym3);
+    {36}out(c, (LABEL_MODE_D,e,idx3,g3,sym3,mac3));
+    {37}in(c, (=e,tag_ns: tag256));
+    {38}if (tag_ns = expected_confirm) then
+    {39}event ED_Accepts_Epoch(e,K_next);
+    {40}let ct_next: bitstring = aead_enc(K_next_app,secret_payload_next) in
+    {41}let mac_next: tag32 = trunc4(hmac(K_next_mac,(LABEL_EPOCH_NEXT,e,ct_next))) in
+    {42}out(c, (LABEL_EPOCH_NEXT,e,ct_next,mac_next))
+) | (
+    {43}!
+    {44}let K_e_1: key = K_init in
+    {45}let sk_NS_1: skey = sk_NS in
+    {46}let pk_NS_1: pkey = pk(sk_NS_1) in
+    {47}let K_mac_1: key = hkdf_expand(K_e_1,LABEL_MAC) in
+    {48}let K_app_1: key = hkdf_expand(K_e_1,LABEL_APP) in
+    {49}in(c, (=LABEL_MODE_A,e_1: bitstring,idx1_1: bitstring,g1_1: coeff,sym1_1: bitstring,enc_telem_1: bitstring,mac1_1: tag32));
+    {50}if (mac1_1 = trunc4(hmac(K_mac_1,(LABEL_MODE_A,e_1,idx1_1,g1_1,sym1_1,enc_telem_1)))) then
+    {51}event NS_Accepts_Symbol(e_1,idx1_1,sym1_1);
+    {52}let telem: bitstring = aead_dec(K_app_1,enc_telem_1) in
+    {53}event NS_Accepts_Telemetry(e_1,telem);
+    {54}in(c, (=LABEL_MODE_D,=e_1,idx2_1: bitstring,g2_1: coeff,sym2_1: bitstring,mac2_1: tag32));
+    {55}if (mac2_1 = trunc4(hmac(K_mac_1,(LABEL_MODE_D,e_1,idx2_1,g2_1,sym2_1)))) then
+    {56}event NS_Accepts_Symbol(e_1,idx2_1,sym2_1);
+    {57}let ct_rec: kem_ct = rlnc_decode(sym1_1,g1_1,sym2_1,g2_1) in
+    {58}let ss_rec: kem_ss = decaps(sk_NS_1,ct_rec) in
+    {59}let K_next_1: key = hkdf_extract(K_e_1,(ss_rec,hash((ct_rec,e_1,pk_NS_1)))) in
+    {60}let K_next_mac_1: key = hkdf_expand(K_next_1,LABEL_MAC) in
+    {61}let tag_ns_1: tag256 = hmac(K_next_1,(LABEL_CONFIRM,e_1,hash((ct_rec,pk_NS_1)))) in
+    {62}event NS_Commits_Epoch(e_1,K_next_1);
+    {63}out(c, (e_1,tag_ns_1));
+    (
+        {64}in(c, (=LABEL_MODE_D,=e_1,idx3_1: bitstring,g3_1: coeff,sym3_1: bitstring,mac3_1: tag32));
+        {65}if (mac3_1 = trunc4(hmac(K_mac_1,(LABEL_MODE_D,e_1,idx3_1,g3_1,sym3_1)))) then
+        {66}event NS_Accepts_Symbol(e_1,idx3_1,sym3_1);
+        {67}event NS_Reemits_KeyConfirm(e_1,K_next_1);
+        {68}out(c, (e_1,tag_ns_1))
+    ) | (
+        {69}in(c, (=LABEL_EPOCH_NEXT,=e_1,ct_next_1: bitstring,mac_next_1: tag32));
+        {70}if (mac_next_1 = trunc4(hmac(K_next_mac_1,(LABEL_EPOCH_NEXT,e_1,ct_next_1)))) then
+        {71}event NS_Erases_PrevEpoch(e_1,K_next_1)
+    )
+)
+
+--  Process 1 (that is, process 0, encoded for secret K_next_1,K_next, with let moved downwards):
+{1}new sk_NS: skey;
+{2}let pk_NS: pkey = pk(sk_NS) in
+{3}out(c, pk_NS);
+{4}new K_init: key;
+(
+    {5}!
+    {7}new e: bitstring;
+    {8}new r: kem_rand;
+    {9}new g1: coeff;
+    {10}new g2: coeff;
+    {11}new g3: coeff;
+    {12}new idx1: bitstring;
+    {13}new idx2: bitstring;
+    {14}new idx3: bitstring;
+    {24}event ED_Sends_Telemetry(e,secret_telem_modeA);
+    {17}let ct: kem_ct = encaps_ct(pk_NS,r) in
+    {19}let sym1: bitstring = rlnc_encode(ct,g1) in
+    {25}event ED_Sends_Symbol(e,idx1,sym1);
+    {6}let K_e: key = K_init in
+    {16}let K_app: key = hkdf_expand(K_e,LABEL_APP) in
+    {22}let enc_telem: bitstring = aead_enc(K_app,secret_telem_modeA) in
+    {15}let K_mac: key = hkdf_expand(K_e,LABEL_MAC) in
+    {23}let mac1: tag32 = trunc4(hmac(K_mac,(LABEL_MODE_A,e,idx1,g1,sym1,enc_telem))) in
+    {26}out(c, (LABEL_MODE_A,e,idx1,g1,sym1,enc_telem,mac1));
+    {20}let sym2: bitstring = rlnc_encode(ct,g2) in
+    {28}event ED_Sends_Symbol(e,idx2,sym2);
+    {27}let mac2: tag32 = trunc4(hmac(K_mac,(LABEL_MODE_D,e,idx2,g2,sym2))) in
+    {29}out(c, (LABEL_MODE_D,e,idx2,g2,sym2,mac2));
+    {18}let ss: kem_ss = encaps_ss(pk_NS,r) in
+    {30}let K_next: key = hkdf_extract(K_e,(ss,hash((ct,e,pk_NS)))) in
+    {31}event K_next_contains(K_next);
+    {21}let sym3: bitstring = rlnc_encode(ct,g3) in
+    {36}event ED_Sends_Symbol(e,idx3,sym3);
+    {35}let mac3: tag32 = trunc4(hmac(K_mac,(LABEL_MODE_D,e,idx3,g3,sym3))) in
+    {37}out(c, (LABEL_MODE_D,e,idx3,g3,sym3,mac3));
+    {38}in(c, (=e,tag_ns: tag256));
+    {34}let expected_confirm: tag256 = hmac(K_next,(LABEL_CONFIRM,e,hash((ct,pk_NS)))) in
+    {39}if (tag_ns = expected_confirm) then
+    {40}event ED_Accepts_Epoch(e,K_next);
+    {33}let K_next_app: key = hkdf_expand(K_next,LABEL_APP) in
+    {41}let ct_next: bitstring = aead_enc(K_next_app,secret_payload_next) in
+    {32}let K_next_mac: key = hkdf_expand(K_next,LABEL_MAC) in
+    {42}let mac_next: tag32 = trunc4(hmac(K_next_mac,(LABEL_EPOCH_NEXT,e,ct_next))) in
+    {43}out(c, (LABEL_EPOCH_NEXT,e,ct_next,mac_next))
+) | (
+    {44}!
+    {50}in(c, (=LABEL_MODE_A,e_1: bitstring,idx1_1: bitstring,g1_1: coeff,sym1_1: bitstring,enc_telem_1: bitstring,mac1_1: tag32));
+    {45}let K_e_1: key = K_init in
+    {48}let K_mac_1: key = hkdf_expand(K_e_1,LABEL_MAC) in
+    {51}if (mac1_1 = trunc4(hmac(K_mac_1,(LABEL_MODE_A,e_1,idx1_1,g1_1,sym1_1,enc_telem_1)))) then
+    {52}event NS_Accepts_Symbol(e_1,idx1_1,sym1_1);
+    {49}let K_app_1: key = hkdf_expand(K_e_1,LABEL_APP) in
+    {53}let telem: bitstring = aead_dec(K_app_1,enc_telem_1) in
+    {54}event NS_Accepts_Telemetry(e_1,telem);
+    {55}in(c, (=LABEL_MODE_D,=e_1,idx2_1: bitstring,g2_1: coeff,sym2_1: bitstring,mac2_1: tag32));
+    {56}if (mac2_1 = trunc4(hmac(K_mac_1,(LABEL_MODE_D,e_1,idx2_1,g2_1,sym2_1)))) then
+    {57}event NS_Accepts_Symbol(e_1,idx2_1,sym2_1);
+    {58}let ct_rec: kem_ct = rlnc_decode(sym1_1,g1_1,sym2_1,g2_1) in
+    {46}let sk_NS_1: skey = sk_NS in
+    {59}let ss_rec: kem_ss = decaps(sk_NS_1,ct_rec) in
+    {47}let pk_NS_1: pkey = pk(sk_NS_1) in
+    {60}let K_next_1: key = hkdf_extract(K_e_1,(ss_rec,hash((ct_rec,e_1,pk_NS_1)))) in
+    {61}event K_next_contains(K_next_1);
+    {64}event NS_Commits_Epoch(e_1,K_next_1);
+    {63}let tag_ns_1: tag256 = hmac(K_next_1,(LABEL_CONFIRM,e_1,hash((ct_rec,pk_NS_1)))) in
+    {65}out(c, (e_1,tag_ns_1));
+    (
+        {66}in(c, (=LABEL_MODE_D,=e_1,idx3_1: bitstring,g3_1: coeff,sym3_1: bitstring,mac3_1: tag32));
+        {67}if (mac3_1 = trunc4(hmac(K_mac_1,(LABEL_MODE_D,e_1,idx3_1,g3_1,sym3_1)))) then
+        {68}event NS_Accepts_Symbol(e_1,idx3_1,sym3_1);
+        {69}event NS_Reemits_KeyConfirm(e_1,K_next_1);
+        {70}out(c, (e_1,tag_ns_1))
+    ) | (
+        {71}in(c, (=LABEL_EPOCH_NEXT,=e_1,ct_next_1: bitstring,mac_next_1: tag32));
+        {62}let K_next_mac_1: key = hkdf_expand(K_next_1,LABEL_MAC) in
+        {72}if (mac_next_1 = trunc4(hmac(K_next_mac_1,(LABEL_EPOCH_NEXT,e_1,ct_next_1)))) then
+        {73}event NS_Erases_PrevEpoch(e_1,K_next_1)
+    )
+)
+
+-- Query secret K_next_1,K_next encoded as not (event(K_next_contains(v)) && attacker(v)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 117 rules (50 with conclusion selected). Queue: 39 rules.
+Starting query secret K_next_1,K_next
+RESULT secret K_next_1,K_next is true.
+-- Query not attacker(secret_payload_next[]) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 113 rules (49 with conclusion selected). Queue: 18 rules.
+Starting query not attacker(secret_payload_next[])
+RESULT not attacker(secret_payload_next[]) is true.
+-- Query not attacker(secret_telem_modeA[]) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 113 rules (49 with conclusion selected). Queue: 18 rules.
+Starting query not attacker(secret_telem_modeA[])
+RESULT not attacker(secret_telem_modeA[]) is true.
+-- Query inj-event(ED_Accepts_Epoch(e_2,k)) ==> inj-event(NS_Commits_Epoch(e_2,k)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 123 rules (49 with conclusion selected). Queue: 64 rules.
+400 rules inserted. Base: 197 rules (49 with conclusion selected). Queue: 74 rules.
+600 rules inserted. Base: 254 rules (61 with conclusion selected). Queue: 10 rules.
+Starting query inj-event(ED_Accepts_Epoch(e_2,k)) ==> inj-event(NS_Commits_Epoch(e_2,k))
+goal reachable: b-inj-event(NS_Commits_Epoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[])))))),@occ64_1) -> inj-event(ED_Accepts_Epoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[])))))),@occ40_1)
+The hypothesis occurs strictly before the conclusion.
+Abbreviations:
+e_2 = e[!1 = @sid]
+r_1 = r[!1 = @sid]
+@occ40_1 = @occ40[tag_ns = hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[]))))),!1 = @sid]
+idx3_2 = idx3[!1 = @sid]
+g3_2 = g3[!1 = @sid]
+idx1_2 = idx1[!1 = @sid]
+g1_2 = g1[!1 = @sid]
+@occ64_1 = @occ64[mac2_1 = trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))),sym2_1 = rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),g2_1 = g3_2,idx2_1 = idx3_2,mac1_1 = trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))),enc_telem_1 = aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),sym1_1 = rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_1 = g1_2,idx1_1 = idx1_2,e_1 = e_2,!1 = @sid_1]
+goal reachable: b-inj-event(NS_Commits_Epoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[])))))),@occ64_1) -> inj-event(ED_Accepts_Epoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[])))))),@occ40_1)
+The hypothesis occurs strictly before the conclusion.
+Abbreviations:
+e_2 = e[!1 = @sid]
+r_1 = r[!1 = @sid]
+@occ40_1 = @occ40[tag_ns = hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[]))))),!1 = @sid]
+idx2_2 = idx2[!1 = @sid]
+g2_2 = g2[!1 = @sid]
+idx1_2 = idx1[!1 = @sid]
+g1_2 = g1[!1 = @sid]
+@occ64_1 = @occ64[mac2_1 = trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2)))),sym2_1 = rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_1 = g2_2,idx2_1 = idx2_2,mac1_1 = trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))),enc_telem_1 = aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),sym1_1 = rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_1 = g1_2,idx1_1 = idx1_2,e_1 = e_2,!1 = @sid_1]
+RESULT inj-event(ED_Accepts_Epoch(e_2,k)) ==> inj-event(NS_Commits_Epoch(e_2,k)) is true.
+-- Query event(NS_Accepts_Symbol(e_2,idx,sym)) ==> event(ED_Sends_Symbol(e_2,idx,sym)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 127 rules (49 with conclusion selected). Queue: 28 rules.
+Starting query event(NS_Accepts_Symbol(e_2,idx,sym)) ==> event(ED_Sends_Symbol(e_2,idx,sym))
+goal reachable: b-event(ED_Sends_Symbol(e_2,idx3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))) && b-event(ED_Sends_Symbol(e_2,idx2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))) && b-event(ED_Sends_Symbol(e_2,idx1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2))) -> event(NS_Accepts_Symbol(e_2,idx3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))
+Abbreviations:
+e_2 = e[!1 = @sid]
+idx3_2 = idx3[!1 = @sid]
+r_1 = r[!1 = @sid]
+g3_2 = g3[!1 = @sid]
+idx2_2 = idx2[!1 = @sid]
+g2_2 = g2[!1 = @sid]
+idx1_2 = idx1[!1 = @sid]
+g1_2 = g1[!1 = @sid]
+goal reachable: b-event(ED_Sends_Symbol(e_2,idx2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))) && b-event(ED_Sends_Symbol(e_2,idx1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2))) -> event(NS_Accepts_Symbol(e_2,idx2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2)))
+Abbreviations:
+e_2 = e[!1 = @sid]
+idx2_2 = idx2[!1 = @sid]
+r_1 = r[!1 = @sid]
+g2_2 = g2[!1 = @sid]
+idx1_2 = idx1[!1 = @sid]
+g1_2 = g1[!1 = @sid]
+goal reachable: b-event(ED_Sends_Symbol(e_2,idx1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2))) -> event(NS_Accepts_Symbol(e_2,idx1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2)))
+Abbreviations:
+e_2 = e[!1 = @sid]
+idx1_2 = idx1[!1 = @sid]
+r_1 = r[!1 = @sid]
+g1_2 = g1[!1 = @sid]
+RESULT event(NS_Accepts_Symbol(e_2,idx,sym)) ==> event(ED_Sends_Symbol(e_2,idx,sym)) is true.
+-- Query event(NS_Accepts_Telemetry(e_2,t)) ==> event(ED_Sends_Telemetry(e_2,t)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 124 rules (50 with conclusion selected). Queue: 23 rules.
+Starting query event(NS_Accepts_Telemetry(e_2,t)) ==> event(ED_Sends_Telemetry(e_2,t))
+goal reachable: b-event(ED_Sends_Telemetry(e_2,secret_telem_modeA[])) -> event(NS_Accepts_Telemetry(e_2,secret_telem_modeA[]))
+Abbreviations:
+e_2 = e[!1 = @sid]
+RESULT event(NS_Accepts_Telemetry(e_2,t)) ==> event(ED_Sends_Telemetry(e_2,t)) is true.
+-- Query event(NS_Reemits_KeyConfirm(e_2,k)) ==> event(NS_Commits_Epoch(e_2,k)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 118 rules (49 with conclusion selected). Queue: 44 rules.
+Starting query event(NS_Reemits_KeyConfirm(e_2,k)) ==> event(NS_Commits_Epoch(e_2,k))
+goal reachable: b-event(NS_Commits_Epoch(e_2,hkdf_extract(K_init[],(decaps(sk_NS[],rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2),e_2,pk(sk_NS[]))))))) -> event(NS_Reemits_KeyConfirm(e_2,hkdf_extract(K_init[],(decaps(sk_NS[],rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2),e_2,pk(sk_NS[])))))))
+Abbreviations:
+e_2 = e[!1 = @sid]
+r_1 = r[!1 = @sid]
+g1_2 = g1[!1 = @sid]
+g2_2 = g2[!1 = @sid]
+RESULT event(NS_Reemits_KeyConfirm(e_2,k)) ==> event(NS_Commits_Epoch(e_2,k)) is true.
+-- Query event(NS_Erases_PrevEpoch(e_2,k)) ==> event(ED_Accepts_Epoch(e_2,k)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 132 rules (49 with conclusion selected). Queue: 33 rules.
+400 rules inserted. Base: 167 rules (55 with conclusion selected). Queue: 13 rules.
+Starting query event(NS_Erases_PrevEpoch(e_2,k)) ==> event(ED_Accepts_Epoch(e_2,k))
+goal reachable: b-event(ED_Accepts_Epoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))))) -> event(NS_Erases_PrevEpoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[])))))))
+Abbreviations:
+e_2 = e[!1 = @sid]
+r_1 = r[!1 = @sid]
+RESULT event(NS_Erases_PrevEpoch(e_2,k)) ==> event(ED_Accepts_Epoch(e_2,k)) is true.
+-- Query not event(ED_Sends_Symbol(e_2,idx,sym)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 114 rules (52 with conclusion selected). Queue: 20 rules.
+Starting query not event(ED_Sends_Symbol(e_2,idx,sym))
+goal reachable: event(ED_Sends_Symbol(e_2,idx3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))
+Abbreviations:
+e_2 = e[!1 = @sid]
+idx3_2 = idx3[!1 = @sid]
+r_1 = r[!1 = @sid]
+g3_2 = g3[!1 = @sid]
+
+Derivation:
+Abbreviations:
+e_2 = e[!1 = @sid]
+idx3_2 = idx3[!1 = @sid]
+r_1 = r[!1 = @sid]
+g3_2 = g3[!1 = @sid]
+
+1. Event ED_Sends_Symbol(e_2,idx3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)) may be executed at {36}.
+event(ED_Sends_Symbol(e_2,idx3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))).
+
+2. By 1, event(ED_Sends_Symbol(e_2,idx3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))).
+The goal is reached, represented in the following fact:
+event(ED_Sends_Symbol(e_2,idx3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+new sk_NS: skey creating sk_NS_2 at {1}
+
+out(c, ~M) with ~M = pk(sk_NS_2) at {3}
+
+new K_init: key creating K_init_1 at {4}
+
+new e: bitstring creating e_3 at {7} in copy a
+
+new r: kem_rand creating r_2 at {8} in copy a
+
+new g1: coeff creating g1_2 at {9} in copy a
+
+new g2: coeff creating g2_2 at {10} in copy a
+
+new g3: coeff creating g3_3 at {11} in copy a
+
+new idx1: bitstring creating idx1_2 at {12} in copy a
+
+new idx2: bitstring creating idx2_2 at {13} in copy a
+
+new idx3: bitstring creating idx3_3 at {14} in copy a
+
+event ED_Sends_Telemetry(e_3,secret_telem_modeA) at {24} in copy a
+
+event ED_Sends_Symbol(e_3,idx1_2,rlnc_encode(encaps_ct(pk(sk_NS_2),r_2),g1_2)) at {25} in copy a
+
+out(c, (~M_1,~M_2,~M_3,~M_4,~M_5,~M_6,~M_7)) with ~M_1 = LABEL_MODE_A, ~M_2 = e_3, ~M_3 = idx1_2, ~M_4 = g1_2, ~M_5 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_2),g1_2), ~M_6 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_7 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_3,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS_2),r_2),g1_2),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {26} in copy a
+
+event ED_Sends_Symbol(e_3,idx2_2,rlnc_encode(encaps_ct(pk(sk_NS_2),r_2),g2_2)) at {28} in copy a
+
+out(c, (~M_8,~M_9,~M_10,~M_11,~M_12,~M_13)) with ~M_8 = LABEL_MODE_D, ~M_9 = e_3, ~M_10 = idx2_2, ~M_11 = g2_2, ~M_12 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_2),g2_2), ~M_13 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_3,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS_2),r_2),g2_2)))) at {29} in copy a
+
+event K_next_contains(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_2),hash((encaps_ct(pk(sk_NS_2),r_2),e_3,pk(sk_NS_2)))))) at {31} in copy a
+
+event ED_Sends_Symbol(e_3,idx3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_2),g3_3)) at {36} in copy a (goal)
+
+The event ED_Sends_Symbol(e_3,idx3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_2),g3_3)) is executed at {36} in copy a.
+A trace has been found.
+RESULT not event(ED_Sends_Symbol(e_2,idx,sym)) is false.
+-- Query not event(NS_Accepts_Symbol(e_2,idx,sym)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 118 rules (49 with conclusion selected). Queue: 26 rules.
+Starting query not event(NS_Accepts_Symbol(e_2,idx,sym))
+goal reachable: event(NS_Accepts_Symbol(e_2,idx3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))
+Abbreviations:
+e_2 = e[!1 = @sid]
+idx3_2 = idx3[!1 = @sid]
+r_1 = r[!1 = @sid]
+g3_2 = g3[!1 = @sid]
+
+Derivation:
+Abbreviations:
+e_2 = e[!1 = @sid]
+idx3_2 = idx3[!1 = @sid]
+r_1 = r[!1 = @sid]
+g3_2 = g3[!1 = @sid]
+idx1_2 = idx1[!1 = @sid]
+g1_2 = g1[!1 = @sid]
+e_3 = e[!1 = @sid_1]
+idx1_3 = idx1[!1 = @sid_1]
+g1_3 = g1[!1 = @sid_1]
+r_2 = r[!1 = @sid_1]
+
+1. The message (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) may be sent to the attacker at output {26}.
+attacker((LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))))).
+
+2. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 7-proj-7-tuple the attacker may obtain trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))).
+attacker(trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+
+3. The message (LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) may be sent to the attacker at output {26}.
+attacker((LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))))).
+
+4. By 3, the attacker may know (LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 6-proj-7-tuple the attacker may obtain aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]).
+attacker(aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])).
+
+5. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 5-proj-7-tuple the attacker may obtain rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2).
+attacker(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2)).
+
+6. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 4-proj-7-tuple the attacker may obtain g1_2.
+attacker(g1_2).
+
+7. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 3-proj-7-tuple the attacker may obtain idx1_2.
+attacker(idx1_2).
+
+8. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 2-proj-7-tuple the attacker may obtain e_2.
+attacker(e_2).
+
+9. Using the function LABEL_MODE_A the attacker may obtain LABEL_MODE_A.
+attacker(LABEL_MODE_A).
+
+10. By 9, the attacker may know LABEL_MODE_A.
+By 8, the attacker may know e_2.
+By 7, the attacker may know idx1_2.
+By 6, the attacker may know g1_2.
+By 5, the attacker may know rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2).
+By 4, the attacker may know aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]).
+By 2, the attacker may know trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))).
+Using the function 7-tuple the attacker may obtain (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+attacker((LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))))).
+
+11. The message (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))) may be sent to the attacker at output {37}.
+attacker((LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))))).
+
+12. By 11, the attacker may know (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+Using the function 6-proj-6-tuple the attacker may obtain trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))).
+attacker(trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+
+13. By 11, the attacker may know (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+Using the function 5-proj-6-tuple the attacker may obtain rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2).
+attacker(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)).
+
+14. By 11, the attacker may know (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+Using the function 4-proj-6-tuple the attacker may obtain g3_2.
+attacker(g3_2).
+
+15. By 11, the attacker may know (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+Using the function 3-proj-6-tuple the attacker may obtain idx3_2.
+attacker(idx3_2).
+
+16. Using the function LABEL_MODE_D the attacker may obtain LABEL_MODE_D.
+attacker(LABEL_MODE_D).
+
+17. By 16, the attacker may know LABEL_MODE_D.
+By 8, the attacker may know e_2.
+By 15, the attacker may know idx3_2.
+By 14, the attacker may know g3_2.
+By 13, the attacker may know rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2).
+By 12, the attacker may know trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))).
+Using the function 6-tuple the attacker may obtain (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+attacker((LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))))).
+
+18. The message (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) that the attacker may have by 10 may be received at input {50}.
+The message (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))) that the attacker may have by 17 may be received at input {55}.
+So event NS_Accepts_Symbol(e_2,idx3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)) may be executed at {57}.
+event(NS_Accepts_Symbol(e_2,idx3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))).
+
+19. By 18, event(NS_Accepts_Symbol(e_2,idx3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))).
+The goal is reached, represented in the following fact:
+event(NS_Accepts_Symbol(e_2,idx3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+new sk_NS: skey creating sk_NS_2 at {1}
+
+out(c, ~M) with ~M = pk(sk_NS_2) at {3}
+
+new K_init: key creating K_init_1 at {4}
+
+new e: bitstring creating e_4 at {7} in copy a
+
+new r: kem_rand creating r_3 at {8} in copy a
+
+new g1: coeff creating g1_4 at {9} in copy a
+
+new g2: coeff creating g2_2 at {10} in copy a
+
+new g3: coeff creating g3_3 at {11} in copy a
+
+new idx1: bitstring creating idx1_4 at {12} in copy a
+
+new idx2: bitstring creating idx2_2 at {13} in copy a
+
+new idx3: bitstring creating idx3_3 at {14} in copy a
+
+event ED_Sends_Telemetry(e_4,secret_telem_modeA) at {24} in copy a
+
+event ED_Sends_Symbol(e_4,idx1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4)) at {25} in copy a
+
+out(c, (~M_1,~M_2,~M_3,~M_4,~M_5,~M_6,~M_7)) with ~M_1 = LABEL_MODE_A, ~M_2 = e_4, ~M_3 = idx1_4, ~M_4 = g1_4, ~M_5 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4), ~M_6 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_7 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_4,idx1_4,g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {26} in copy a
+
+event ED_Sends_Symbol(e_4,idx2_2,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_2)) at {28} in copy a
+
+out(c, (~M_8,~M_9,~M_10,~M_11,~M_12,~M_13)) with ~M_8 = LABEL_MODE_D, ~M_9 = e_4, ~M_10 = idx2_2, ~M_11 = g2_2, ~M_12 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_2), ~M_13 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_2)))) at {29} in copy a
+
+event K_next_contains(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2)))))) at {31} in copy a
+
+event ED_Sends_Symbol(e_4,idx3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3)) at {36} in copy a
+
+out(c, (~M_14,~M_15,~M_16,~M_17,~M_18,~M_19)) with ~M_14 = LABEL_MODE_D, ~M_15 = e_4, ~M_16 = idx3_3, ~M_17 = g3_3, ~M_18 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3), ~M_19 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx3_3,g3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3)))) at {37} in copy a
+
+new e: bitstring creating e_5 at {7} in copy a_1
+
+new r: kem_rand creating r_4 at {8} in copy a_1
+
+new g1: coeff creating g1_5 at {9} in copy a_1
+
+new g2: coeff creating g2_3 at {10} in copy a_1
+
+new g3: coeff creating g3_4 at {11} in copy a_1
+
+new idx1: bitstring creating idx1_5 at {12} in copy a_1
+
+new idx2: bitstring creating idx2_3 at {13} in copy a_1
+
+new idx3: bitstring creating idx3_4 at {14} in copy a_1
+
+event ED_Sends_Telemetry(e_5,secret_telem_modeA) at {24} in copy a_1
+
+event ED_Sends_Symbol(e_5,idx1_5,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g1_5)) at {25} in copy a_1
+
+out(c, (~M_20,~M_21,~M_22,~M_23,~M_24,~M_25,~M_26)) with ~M_20 = LABEL_MODE_A, ~M_21 = e_5, ~M_22 = idx1_5, ~M_23 = g1_5, ~M_24 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g1_5), ~M_25 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_26 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_5,idx1_5,g1_5,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g1_5),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {26} in copy a_1
+
+event ED_Sends_Symbol(e_5,idx2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g2_3)) at {28} in copy a_1
+
+out(c, (~M_27,~M_28,~M_29,~M_30,~M_31,~M_32)) with ~M_27 = LABEL_MODE_D, ~M_28 = e_5, ~M_29 = idx2_3, ~M_30 = g2_3, ~M_31 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g2_3), ~M_32 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_5,idx2_3,g2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g2_3)))) at {29} in copy a_1
+
+event K_next_contains(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_4),hash((encaps_ct(pk(sk_NS_2),r_4),e_5,pk(sk_NS_2)))))) at {31} in copy a_1
+
+event ED_Sends_Symbol(e_5,idx3_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g3_4)) at {36} in copy a_1
+
+out(c, (~M_33,~M_34,~M_35,~M_36,~M_37,~M_38)) with ~M_33 = LABEL_MODE_D, ~M_34 = e_5, ~M_35 = idx3_4, ~M_36 = g3_4, ~M_37 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g3_4), ~M_38 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_5,idx3_4,g3_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g3_4)))) at {37} in copy a_1
+
+in(c, (LABEL_MODE_A,~M_2,~M_3,~M_4,~M_5,~M_6,~M_7)) with ~M_2 = e_4, ~M_3 = idx1_4, ~M_4 = g1_4, ~M_5 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4), ~M_6 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_7 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_4,idx1_4,g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {50} in copy a_2
+
+event NS_Accepts_Symbol(e_4,idx1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4)) at {52} in copy a_2
+
+event NS_Accepts_Telemetry(e_4,secret_telem_modeA) at {54} in copy a_2
+
+in(c, (LABEL_MODE_D,~M_2,~M_16,~M_17,~M_18,~M_19)) with ~M_2 = e_4, ~M_16 = idx3_3, ~M_17 = g3_3, ~M_18 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3), ~M_19 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx3_3,g3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3)))) at {55} in copy a_2
+
+event NS_Accepts_Symbol(e_4,idx3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3)) at {57} in copy a_2 (goal)
+
+The event NS_Accepts_Symbol(e_4,idx3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3)) is executed at {57} in copy a_2.
+A trace has been found.
+RESULT not event(NS_Accepts_Symbol(e_2,idx,sym)) is false.
+-- Query not event(NS_Commits_Epoch(e_2,k)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 118 rules (49 with conclusion selected). Queue: 44 rules.
+Starting query not event(NS_Commits_Epoch(e_2,k))
+goal reachable: event(NS_Commits_Epoch(e_2,hkdf_extract(K_init[],(decaps(sk_NS[],rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2),e_2,pk(sk_NS[])))))))
+Abbreviations:
+e_2 = e[!1 = @sid]
+r_1 = r[!1 = @sid]
+g1_2 = g1[!1 = @sid]
+g2_2 = g2[!1 = @sid]
+
+Derivation:
+Abbreviations:
+e_2 = e[!1 = @sid]
+r_1 = r[!1 = @sid]
+g1_2 = g1[!1 = @sid]
+g2_2 = g2[!1 = @sid]
+idx2_2 = idx2[!1 = @sid]
+idx1_2 = idx1[!1 = @sid]
+e_3 = e[!1 = @sid_1]
+idx1_3 = idx1[!1 = @sid_1]
+g1_3 = g1[!1 = @sid_1]
+r_2 = r[!1 = @sid_1]
+
+1. The message (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) may be sent to the attacker at output {26}.
+attacker((LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))))).
+
+2. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 7-proj-7-tuple the attacker may obtain trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))).
+attacker(trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+
+3. The message (LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) may be sent to the attacker at output {26}.
+attacker((LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))))).
+
+4. By 3, the attacker may know (LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 6-proj-7-tuple the attacker may obtain aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]).
+attacker(aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])).
+
+5. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 5-proj-7-tuple the attacker may obtain rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2).
+attacker(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2)).
+
+6. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 4-proj-7-tuple the attacker may obtain g1_2.
+attacker(g1_2).
+
+7. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 3-proj-7-tuple the attacker may obtain idx1_2.
+attacker(idx1_2).
+
+8. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 2-proj-7-tuple the attacker may obtain e_2.
+attacker(e_2).
+
+9. Using the function LABEL_MODE_A the attacker may obtain LABEL_MODE_A.
+attacker(LABEL_MODE_A).
+
+10. By 9, the attacker may know LABEL_MODE_A.
+By 8, the attacker may know e_2.
+By 7, the attacker may know idx1_2.
+By 6, the attacker may know g1_2.
+By 5, the attacker may know rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2).
+By 4, the attacker may know aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]).
+By 2, the attacker may know trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))).
+Using the function 7-tuple the attacker may obtain (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+attacker((LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))))).
+
+11. The message (LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))) may be sent to the attacker at output {29}.
+attacker((LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2)))))).
+
+12. By 11, the attacker may know (LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))).
+Using the function 6-proj-6-tuple the attacker may obtain trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2)))).
+attacker(trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))).
+
+13. By 11, the attacker may know (LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))).
+Using the function 5-proj-6-tuple the attacker may obtain rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2).
+attacker(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2)).
+
+14. By 11, the attacker may know (LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))).
+Using the function 4-proj-6-tuple the attacker may obtain g2_2.
+attacker(g2_2).
+
+15. By 11, the attacker may know (LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))).
+Using the function 3-proj-6-tuple the attacker may obtain idx2_2.
+attacker(idx2_2).
+
+16. Using the function LABEL_MODE_D the attacker may obtain LABEL_MODE_D.
+attacker(LABEL_MODE_D).
+
+17. By 16, the attacker may know LABEL_MODE_D.
+By 8, the attacker may know e_2.
+By 15, the attacker may know idx2_2.
+By 14, the attacker may know g2_2.
+By 13, the attacker may know rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2).
+By 12, the attacker may know trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2)))).
+Using the function 6-tuple the attacker may obtain (LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))).
+attacker((LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2)))))).
+
+18. The message (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) that the attacker may have by 10 may be received at input {50}.
+The message (LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))) that the attacker may have by 17 may be received at input {55}.
+So event NS_Commits_Epoch(e_2,hkdf_extract(K_init[],(decaps(sk_NS[],rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2),e_2,pk(sk_NS[])))))) may be executed at {64}.
+event(NS_Commits_Epoch(e_2,hkdf_extract(K_init[],(decaps(sk_NS[],rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2),e_2,pk(sk_NS[]))))))).
+
+19. By 18, event(NS_Commits_Epoch(e_2,hkdf_extract(K_init[],(decaps(sk_NS[],rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2),e_2,pk(sk_NS[]))))))).
+The goal is reached, represented in the following fact:
+event(NS_Commits_Epoch(e_2,hkdf_extract(K_init[],(decaps(sk_NS[],rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2),e_2,pk(sk_NS[]))))))).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+new sk_NS: skey creating sk_NS_2 at {1}
+
+out(c, ~M) with ~M = pk(sk_NS_2) at {3}
+
+new K_init: key creating K_init_1 at {4}
+
+new e: bitstring creating e_4 at {7} in copy a
+
+new r: kem_rand creating r_3 at {8} in copy a
+
+new g1: coeff creating g1_4 at {9} in copy a
+
+new g2: coeff creating g2_3 at {10} in copy a
+
+new g3: coeff creating g3_2 at {11} in copy a
+
+new idx1: bitstring creating idx1_4 at {12} in copy a
+
+new idx2: bitstring creating idx2_3 at {13} in copy a
+
+new idx3: bitstring creating idx3_2 at {14} in copy a
+
+event ED_Sends_Telemetry(e_4,secret_telem_modeA) at {24} in copy a
+
+event ED_Sends_Symbol(e_4,idx1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4)) at {25} in copy a
+
+out(c, (~M_1,~M_2,~M_3,~M_4,~M_5,~M_6,~M_7)) with ~M_1 = LABEL_MODE_A, ~M_2 = e_4, ~M_3 = idx1_4, ~M_4 = g1_4, ~M_5 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4), ~M_6 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_7 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_4,idx1_4,g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {26} in copy a
+
+event ED_Sends_Symbol(e_4,idx2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3)) at {28} in copy a
+
+out(c, (~M_8,~M_9,~M_10,~M_11,~M_12,~M_13)) with ~M_8 = LABEL_MODE_D, ~M_9 = e_4, ~M_10 = idx2_3, ~M_11 = g2_3, ~M_12 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3), ~M_13 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx2_3,g2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3)))) at {29} in copy a
+
+event K_next_contains(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2)))))) at {31} in copy a
+
+event ED_Sends_Symbol(e_4,idx3_2,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_2)) at {36} in copy a
+
+out(c, (~M_14,~M_15,~M_16,~M_17,~M_18,~M_19)) with ~M_14 = LABEL_MODE_D, ~M_15 = e_4, ~M_16 = idx3_2, ~M_17 = g3_2, ~M_18 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_2), ~M_19 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_2)))) at {37} in copy a
+
+new e: bitstring creating e_5 at {7} in copy a_1
+
+new r: kem_rand creating r_4 at {8} in copy a_1
+
+new g1: coeff creating g1_5 at {9} in copy a_1
+
+new g2: coeff creating g2_4 at {10} in copy a_1
+
+new g3: coeff creating g3_3 at {11} in copy a_1
+
+new idx1: bitstring creating idx1_5 at {12} in copy a_1
+
+new idx2: bitstring creating idx2_4 at {13} in copy a_1
+
+new idx3: bitstring creating idx3_3 at {14} in copy a_1
+
+event ED_Sends_Telemetry(e_5,secret_telem_modeA) at {24} in copy a_1
+
+event ED_Sends_Symbol(e_5,idx1_5,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g1_5)) at {25} in copy a_1
+
+out(c, (~M_20,~M_21,~M_22,~M_23,~M_24,~M_25,~M_26)) with ~M_20 = LABEL_MODE_A, ~M_21 = e_5, ~M_22 = idx1_5, ~M_23 = g1_5, ~M_24 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g1_5), ~M_25 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_26 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_5,idx1_5,g1_5,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g1_5),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {26} in copy a_1
+
+event ED_Sends_Symbol(e_5,idx2_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g2_4)) at {28} in copy a_1
+
+out(c, (~M_27,~M_28,~M_29,~M_30,~M_31,~M_32)) with ~M_27 = LABEL_MODE_D, ~M_28 = e_5, ~M_29 = idx2_4, ~M_30 = g2_4, ~M_31 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g2_4), ~M_32 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_5,idx2_4,g2_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g2_4)))) at {29} in copy a_1
+
+event K_next_contains(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_4),hash((encaps_ct(pk(sk_NS_2),r_4),e_5,pk(sk_NS_2)))))) at {31} in copy a_1
+
+event ED_Sends_Symbol(e_5,idx3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g3_3)) at {36} in copy a_1
+
+out(c, (~M_33,~M_34,~M_35,~M_36,~M_37,~M_38)) with ~M_33 = LABEL_MODE_D, ~M_34 = e_5, ~M_35 = idx3_3, ~M_36 = g3_3, ~M_37 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g3_3), ~M_38 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_5,idx3_3,g3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g3_3)))) at {37} in copy a_1
+
+in(c, (LABEL_MODE_A,~M_2,~M_3,~M_4,~M_5,~M_6,~M_7)) with ~M_2 = e_4, ~M_3 = idx1_4, ~M_4 = g1_4, ~M_5 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4), ~M_6 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_7 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_4,idx1_4,g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {50} in copy a_2
+
+event NS_Accepts_Symbol(e_4,idx1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4)) at {52} in copy a_2
+
+event NS_Accepts_Telemetry(e_4,secret_telem_modeA) at {54} in copy a_2
+
+in(c, (LABEL_MODE_D,~M_2,~M_10,~M_11,~M_12,~M_13)) with ~M_2 = e_4, ~M_10 = idx2_3, ~M_11 = g2_3, ~M_12 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3), ~M_13 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx2_3,g2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3)))) at {55} in copy a_2
+
+event NS_Accepts_Symbol(e_4,idx2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3)) at {57} in copy a_2
+
+event K_next_contains(hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3),e_4,pk(sk_NS_2)))))) at {61} in copy a_2
+
+event NS_Commits_Epoch(e_4,hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3),e_4,pk(sk_NS_2)))))) at {64} in copy a_2 (goal)
+
+The event NS_Commits_Epoch(e_4,hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3),e_4,pk(sk_NS_2)))))) is executed at {64} in copy a_2.
+A trace has been found.
+RESULT not event(NS_Commits_Epoch(e_2,k)) is false.
+-- Query not event(NS_Reemits_KeyConfirm(e_2,k)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 129 rules (49 with conclusion selected). Queue: 49 rules.
+400 rules inserted. Base: 148 rules (50 with conclusion selected). Queue: 14 rules.
+Starting query not event(NS_Reemits_KeyConfirm(e_2,k))
+goal reachable: event(NS_Reemits_KeyConfirm(e_2,hkdf_extract(K_init[],(decaps(sk_NS[],rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2),e_2,pk(sk_NS[])))))))
+Abbreviations:
+e_2 = e[!1 = @sid]
+r_1 = r[!1 = @sid]
+g1_2 = g1[!1 = @sid]
+g2_2 = g2[!1 = @sid]
+
+Derivation:
+Abbreviations:
+e_2 = e[!1 = @sid]
+r_1 = r[!1 = @sid]
+g1_2 = g1[!1 = @sid]
+g2_2 = g2[!1 = @sid]
+idx2_2 = idx2[!1 = @sid]
+idx1_2 = idx1[!1 = @sid]
+e_3 = e[!1 = @sid_1]
+idx1_3 = idx1[!1 = @sid_1]
+g1_3 = g1[!1 = @sid_1]
+r_2 = r[!1 = @sid_1]
+
+1. The message (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) may be sent to the attacker at output {26}.
+attacker((LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))))).
+
+2. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 7-proj-7-tuple the attacker may obtain trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))).
+attacker(trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+
+3. The message (LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) may be sent to the attacker at output {26}.
+attacker((LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))))).
+
+4. By 3, the attacker may know (LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 6-proj-7-tuple the attacker may obtain aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]).
+attacker(aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])).
+
+5. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 5-proj-7-tuple the attacker may obtain rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2).
+attacker(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2)).
+
+6. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 4-proj-7-tuple the attacker may obtain g1_2.
+attacker(g1_2).
+
+7. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 3-proj-7-tuple the attacker may obtain idx1_2.
+attacker(idx1_2).
+
+8. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 2-proj-7-tuple the attacker may obtain e_2.
+attacker(e_2).
+
+9. Using the function LABEL_MODE_A the attacker may obtain LABEL_MODE_A.
+attacker(LABEL_MODE_A).
+
+10. By 9, the attacker may know LABEL_MODE_A.
+By 8, the attacker may know e_2.
+By 7, the attacker may know idx1_2.
+By 6, the attacker may know g1_2.
+By 5, the attacker may know rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2).
+By 4, the attacker may know aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]).
+By 2, the attacker may know trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))).
+Using the function 7-tuple the attacker may obtain (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+attacker((LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))))).
+
+11. The message (LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))) may be sent to the attacker at output {29}.
+attacker((LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2)))))).
+
+12. By 11, the attacker may know (LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))).
+Using the function 6-proj-6-tuple the attacker may obtain trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2)))).
+attacker(trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))).
+
+13. By 11, the attacker may know (LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))).
+Using the function 5-proj-6-tuple the attacker may obtain rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2).
+attacker(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2)).
+
+14. By 11, the attacker may know (LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))).
+Using the function 4-proj-6-tuple the attacker may obtain g2_2.
+attacker(g2_2).
+
+15. By 11, the attacker may know (LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))).
+Using the function 3-proj-6-tuple the attacker may obtain idx2_2.
+attacker(idx2_2).
+
+16. Using the function LABEL_MODE_D the attacker may obtain LABEL_MODE_D.
+attacker(LABEL_MODE_D).
+
+17. By 16, the attacker may know LABEL_MODE_D.
+By 8, the attacker may know e_2.
+By 15, the attacker may know idx2_2.
+By 14, the attacker may know g2_2.
+By 13, the attacker may know rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2).
+By 12, the attacker may know trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2)))).
+Using the function 6-tuple the attacker may obtain (LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))).
+attacker((LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2)))))).
+
+18. The message (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) that the attacker may have by 10 may be received at input {50}.
+The message (LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))) that the attacker may have by 17 may be received at input {55}.
+The message (LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2))))) that the attacker may have by 17 may be received at input {66}.
+So event NS_Reemits_KeyConfirm(e_2,hkdf_extract(K_init[],(decaps(sk_NS[],rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2),e_2,pk(sk_NS[])))))) may be executed at {69}.
+event(NS_Reemits_KeyConfirm(e_2,hkdf_extract(K_init[],(decaps(sk_NS[],rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2),e_2,pk(sk_NS[]))))))).
+
+19. By 18, event(NS_Reemits_KeyConfirm(e_2,hkdf_extract(K_init[],(decaps(sk_NS[],rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2),e_2,pk(sk_NS[]))))))).
+The goal is reached, represented in the following fact:
+event(NS_Reemits_KeyConfirm(e_2,hkdf_extract(K_init[],(decaps(sk_NS[],rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g2_2),g2_2),e_2,pk(sk_NS[]))))))).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+new sk_NS: skey creating sk_NS_2 at {1}
+
+out(c, ~M) with ~M = pk(sk_NS_2) at {3}
+
+new K_init: key creating K_init_1 at {4}
+
+new e: bitstring creating e_4 at {7} in copy a
+
+new r: kem_rand creating r_3 at {8} in copy a
+
+new g1: coeff creating g1_4 at {9} in copy a
+
+new g2: coeff creating g2_3 at {10} in copy a
+
+new g3: coeff creating g3_2 at {11} in copy a
+
+new idx1: bitstring creating idx1_4 at {12} in copy a
+
+new idx2: bitstring creating idx2_3 at {13} in copy a
+
+new idx3: bitstring creating idx3_2 at {14} in copy a
+
+event ED_Sends_Telemetry(e_4,secret_telem_modeA) at {24} in copy a
+
+event ED_Sends_Symbol(e_4,idx1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4)) at {25} in copy a
+
+out(c, (~M_1,~M_2,~M_3,~M_4,~M_5,~M_6,~M_7)) with ~M_1 = LABEL_MODE_A, ~M_2 = e_4, ~M_3 = idx1_4, ~M_4 = g1_4, ~M_5 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4), ~M_6 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_7 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_4,idx1_4,g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {26} in copy a
+
+event ED_Sends_Symbol(e_4,idx2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3)) at {28} in copy a
+
+out(c, (~M_8,~M_9,~M_10,~M_11,~M_12,~M_13)) with ~M_8 = LABEL_MODE_D, ~M_9 = e_4, ~M_10 = idx2_3, ~M_11 = g2_3, ~M_12 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3), ~M_13 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx2_3,g2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3)))) at {29} in copy a
+
+event K_next_contains(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2)))))) at {31} in copy a
+
+event ED_Sends_Symbol(e_4,idx3_2,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_2)) at {36} in copy a
+
+out(c, (~M_14,~M_15,~M_16,~M_17,~M_18,~M_19)) with ~M_14 = LABEL_MODE_D, ~M_15 = e_4, ~M_16 = idx3_2, ~M_17 = g3_2, ~M_18 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_2), ~M_19 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_2)))) at {37} in copy a
+
+new e: bitstring creating e_5 at {7} in copy a_1
+
+new r: kem_rand creating r_4 at {8} in copy a_1
+
+new g1: coeff creating g1_5 at {9} in copy a_1
+
+new g2: coeff creating g2_4 at {10} in copy a_1
+
+new g3: coeff creating g3_3 at {11} in copy a_1
+
+new idx1: bitstring creating idx1_5 at {12} in copy a_1
+
+new idx2: bitstring creating idx2_4 at {13} in copy a_1
+
+new idx3: bitstring creating idx3_3 at {14} in copy a_1
+
+event ED_Sends_Telemetry(e_5,secret_telem_modeA) at {24} in copy a_1
+
+event ED_Sends_Symbol(e_5,idx1_5,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g1_5)) at {25} in copy a_1
+
+out(c, (~M_20,~M_21,~M_22,~M_23,~M_24,~M_25,~M_26)) with ~M_20 = LABEL_MODE_A, ~M_21 = e_5, ~M_22 = idx1_5, ~M_23 = g1_5, ~M_24 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g1_5), ~M_25 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_26 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_5,idx1_5,g1_5,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g1_5),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {26} in copy a_1
+
+event ED_Sends_Symbol(e_5,idx2_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g2_4)) at {28} in copy a_1
+
+out(c, (~M_27,~M_28,~M_29,~M_30,~M_31,~M_32)) with ~M_27 = LABEL_MODE_D, ~M_28 = e_5, ~M_29 = idx2_4, ~M_30 = g2_4, ~M_31 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g2_4), ~M_32 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_5,idx2_4,g2_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g2_4)))) at {29} in copy a_1
+
+event K_next_contains(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_4),hash((encaps_ct(pk(sk_NS_2),r_4),e_5,pk(sk_NS_2)))))) at {31} in copy a_1
+
+event ED_Sends_Symbol(e_5,idx3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g3_3)) at {36} in copy a_1
+
+out(c, (~M_33,~M_34,~M_35,~M_36,~M_37,~M_38)) with ~M_33 = LABEL_MODE_D, ~M_34 = e_5, ~M_35 = idx3_3, ~M_36 = g3_3, ~M_37 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g3_3), ~M_38 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_5,idx3_3,g3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g3_3)))) at {37} in copy a_1
+
+in(c, (LABEL_MODE_A,~M_2,~M_3,~M_4,~M_5,~M_6,~M_7)) with ~M_2 = e_4, ~M_3 = idx1_4, ~M_4 = g1_4, ~M_5 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4), ~M_6 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_7 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_4,idx1_4,g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {50} in copy a_2
+
+event NS_Accepts_Symbol(e_4,idx1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4)) at {52} in copy a_2
+
+event NS_Accepts_Telemetry(e_4,secret_telem_modeA) at {54} in copy a_2
+
+in(c, (LABEL_MODE_D,~M_2,~M_10,~M_11,~M_12,~M_13)) with ~M_2 = e_4, ~M_10 = idx2_3, ~M_11 = g2_3, ~M_12 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3), ~M_13 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx2_3,g2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3)))) at {55} in copy a_2
+
+event NS_Accepts_Symbol(e_4,idx2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3)) at {57} in copy a_2
+
+event K_next_contains(hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3),e_4,pk(sk_NS_2)))))) at {61} in copy a_2
+
+event NS_Commits_Epoch(e_4,hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3),e_4,pk(sk_NS_2)))))) at {64} in copy a_2
+
+out(c, (~M_39,~M_40)) with ~M_39 = e_4, ~M_40 = hmac(hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3),e_4,pk(sk_NS_2))))),(LABEL_CONFIRM,e_4,hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3),pk(sk_NS_2))))) at {65} in copy a_2
+
+in(c, (LABEL_MODE_D,~M_2,~M_10,~M_11,~M_12,~M_13)) with ~M_2 = e_4, ~M_10 = idx2_3, ~M_11 = g2_3, ~M_12 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3), ~M_13 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx2_3,g2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3)))) at {66} in copy a_2
+
+event NS_Accepts_Symbol(e_4,idx2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3)) at {68} in copy a_2
+
+event NS_Reemits_KeyConfirm(e_4,hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3),e_4,pk(sk_NS_2)))))) at {69} in copy a_2 (goal)
+
+The event NS_Reemits_KeyConfirm(e_4,hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_3),g2_3),e_4,pk(sk_NS_2)))))) is executed at {69} in copy a_2.
+A trace has been found.
+RESULT not event(NS_Reemits_KeyConfirm(e_2,k)) is false.
+-- Query not event(ED_Accepts_Epoch(e_2,k)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 113 rules (49 with conclusion selected). Queue: 23 rules.
+Starting query not event(ED_Accepts_Epoch(e_2,k))
+goal reachable: event(ED_Accepts_Epoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[])))))))
+Abbreviations:
+e_2 = e[!1 = @sid]
+r_1 = r[!1 = @sid]
+
+Derivation:
+Abbreviations:
+e_2 = e[!1 = @sid]
+r_1 = r[!1 = @sid]
+idx3_2 = idx3[!1 = @sid]
+g3_2 = g3[!1 = @sid]
+idx1_2 = idx1[!1 = @sid]
+g1_2 = g1[!1 = @sid]
+e_3 = e[!1 = @sid_1]
+idx1_3 = idx1[!1 = @sid_1]
+g1_3 = g1[!1 = @sid_1]
+r_2 = r[!1 = @sid_1]
+
+1. The message (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) may be sent to the attacker at output {26}.
+attacker((LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))))).
+
+2. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 7-proj-7-tuple the attacker may obtain trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))).
+attacker(trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+
+3. The message (LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) may be sent to the attacker at output {26}.
+attacker((LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))))).
+
+4. By 3, the attacker may know (LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 6-proj-7-tuple the attacker may obtain aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]).
+attacker(aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])).
+
+5. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 5-proj-7-tuple the attacker may obtain rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2).
+attacker(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2)).
+
+6. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 4-proj-7-tuple the attacker may obtain g1_2.
+attacker(g1_2).
+
+7. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 3-proj-7-tuple the attacker may obtain idx1_2.
+attacker(idx1_2).
+
+8. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 2-proj-7-tuple the attacker may obtain e_2.
+attacker(e_2).
+
+9. Using the function LABEL_MODE_A the attacker may obtain LABEL_MODE_A.
+attacker(LABEL_MODE_A).
+
+10. By 9, the attacker may know LABEL_MODE_A.
+By 8, the attacker may know e_2.
+By 7, the attacker may know idx1_2.
+By 6, the attacker may know g1_2.
+By 5, the attacker may know rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2).
+By 4, the attacker may know aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]).
+By 2, the attacker may know trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))).
+Using the function 7-tuple the attacker may obtain (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+attacker((LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))))).
+
+11. The message (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))) may be sent to the attacker at output {37}.
+attacker((LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))))).
+
+12. By 11, the attacker may know (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+Using the function 6-proj-6-tuple the attacker may obtain trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))).
+attacker(trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+
+13. By 11, the attacker may know (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+Using the function 5-proj-6-tuple the attacker may obtain rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2).
+attacker(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)).
+
+14. By 11, the attacker may know (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+Using the function 4-proj-6-tuple the attacker may obtain g3_2.
+attacker(g3_2).
+
+15. By 11, the attacker may know (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+Using the function 3-proj-6-tuple the attacker may obtain idx3_2.
+attacker(idx3_2).
+
+16. Using the function LABEL_MODE_D the attacker may obtain LABEL_MODE_D.
+attacker(LABEL_MODE_D).
+
+17. By 16, the attacker may know LABEL_MODE_D.
+By 8, the attacker may know e_2.
+By 15, the attacker may know idx3_2.
+By 14, the attacker may know g3_2.
+By 13, the attacker may know rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2).
+By 12, the attacker may know trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))).
+Using the function 6-tuple the attacker may obtain (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+attacker((LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))))).
+
+18. The message (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) that the attacker may have by 10 may be received at input {50}.
+The message (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))) that the attacker may have by 17 may be received at input {55}.
+So the message (e_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[])))))) may be sent to the attacker at output {65}.
+attacker((e_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[]))))))).
+
+19. By 18, the attacker may know (e_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[])))))).
+Using the function 2-proj-2-tuple the attacker may obtain hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[]))))).
+attacker(hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[])))))).
+
+20. By 8, the attacker may know e_2.
+By 19, the attacker may know hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[]))))).
+Using the function 2-tuple the attacker may obtain (e_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[])))))).
+attacker((e_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[]))))))).
+
+21. The message (e_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[])))))) that the attacker may have by 20 may be received at input {38}.
+So event ED_Accepts_Epoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[])))))) may be executed at {40}.
+event(ED_Accepts_Epoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))))).
+
+22. By 21, event(ED_Accepts_Epoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))))).
+The goal is reached, represented in the following fact:
+event(ED_Accepts_Epoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))))).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+new sk_NS: skey creating sk_NS_2 at {1}
+
+out(c, ~M) with ~M = pk(sk_NS_2) at {3}
+
+new K_init: key creating K_init_1 at {4}
+
+new e: bitstring creating e_4 at {7} in copy a
+
+new r: kem_rand creating r_3 at {8} in copy a
+
+new g1: coeff creating g1_4 at {9} in copy a
+
+new g2: coeff creating g2_2 at {10} in copy a
+
+new g3: coeff creating g3_3 at {11} in copy a
+
+new idx1: bitstring creating idx1_4 at {12} in copy a
+
+new idx2: bitstring creating idx2_2 at {13} in copy a
+
+new idx3: bitstring creating idx3_3 at {14} in copy a
+
+event ED_Sends_Telemetry(e_4,secret_telem_modeA) at {24} in copy a
+
+event ED_Sends_Symbol(e_4,idx1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4)) at {25} in copy a
+
+out(c, (~M_1,~M_2,~M_3,~M_4,~M_5,~M_6,~M_7)) with ~M_1 = LABEL_MODE_A, ~M_2 = e_4, ~M_3 = idx1_4, ~M_4 = g1_4, ~M_5 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4), ~M_6 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_7 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_4,idx1_4,g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {26} in copy a
+
+event ED_Sends_Symbol(e_4,idx2_2,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_2)) at {28} in copy a
+
+out(c, (~M_8,~M_9,~M_10,~M_11,~M_12,~M_13)) with ~M_8 = LABEL_MODE_D, ~M_9 = e_4, ~M_10 = idx2_2, ~M_11 = g2_2, ~M_12 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_2), ~M_13 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_2)))) at {29} in copy a
+
+event K_next_contains(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2)))))) at {31} in copy a
+
+event ED_Sends_Symbol(e_4,idx3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3)) at {36} in copy a
+
+out(c, (~M_14,~M_15,~M_16,~M_17,~M_18,~M_19)) with ~M_14 = LABEL_MODE_D, ~M_15 = e_4, ~M_16 = idx3_3, ~M_17 = g3_3, ~M_18 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3), ~M_19 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx3_3,g3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3)))) at {37} in copy a
+
+new e: bitstring creating e_5 at {7} in copy a_1
+
+new r: kem_rand creating r_4 at {8} in copy a_1
+
+new g1: coeff creating g1_5 at {9} in copy a_1
+
+new g2: coeff creating g2_3 at {10} in copy a_1
+
+new g3: coeff creating g3_4 at {11} in copy a_1
+
+new idx1: bitstring creating idx1_5 at {12} in copy a_1
+
+new idx2: bitstring creating idx2_3 at {13} in copy a_1
+
+new idx3: bitstring creating idx3_4 at {14} in copy a_1
+
+event ED_Sends_Telemetry(e_5,secret_telem_modeA) at {24} in copy a_1
+
+event ED_Sends_Symbol(e_5,idx1_5,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g1_5)) at {25} in copy a_1
+
+out(c, (~M_20,~M_21,~M_22,~M_23,~M_24,~M_25,~M_26)) with ~M_20 = LABEL_MODE_A, ~M_21 = e_5, ~M_22 = idx1_5, ~M_23 = g1_5, ~M_24 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g1_5), ~M_25 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_26 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_5,idx1_5,g1_5,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g1_5),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {26} in copy a_1
+
+event ED_Sends_Symbol(e_5,idx2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g2_3)) at {28} in copy a_1
+
+out(c, (~M_27,~M_28,~M_29,~M_30,~M_31,~M_32)) with ~M_27 = LABEL_MODE_D, ~M_28 = e_5, ~M_29 = idx2_3, ~M_30 = g2_3, ~M_31 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g2_3), ~M_32 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_5,idx2_3,g2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g2_3)))) at {29} in copy a_1
+
+event K_next_contains(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_4),hash((encaps_ct(pk(sk_NS_2),r_4),e_5,pk(sk_NS_2)))))) at {31} in copy a_1
+
+event ED_Sends_Symbol(e_5,idx3_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g3_4)) at {36} in copy a_1
+
+out(c, (~M_33,~M_34,~M_35,~M_36,~M_37,~M_38)) with ~M_33 = LABEL_MODE_D, ~M_34 = e_5, ~M_35 = idx3_4, ~M_36 = g3_4, ~M_37 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g3_4), ~M_38 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_5,idx3_4,g3_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g3_4)))) at {37} in copy a_1
+
+in(c, (LABEL_MODE_A,~M_2,~M_3,~M_4,~M_5,~M_6,~M_7)) with ~M_2 = e_4, ~M_3 = idx1_4, ~M_4 = g1_4, ~M_5 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4), ~M_6 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_7 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_4,idx1_4,g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {50} in copy a_2
+
+event NS_Accepts_Symbol(e_4,idx1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4)) at {52} in copy a_2
+
+event NS_Accepts_Telemetry(e_4,secret_telem_modeA) at {54} in copy a_2
+
+in(c, (LABEL_MODE_D,~M_2,~M_16,~M_17,~M_18,~M_19)) with ~M_2 = e_4, ~M_16 = idx3_3, ~M_17 = g3_3, ~M_18 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3), ~M_19 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx3_3,g3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3)))) at {55} in copy a_2
+
+event NS_Accepts_Symbol(e_4,idx3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3)) at {57} in copy a_2
+
+event K_next_contains(hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3),e_4,pk(sk_NS_2)))))) at {61} in copy a_2
+
+event NS_Commits_Epoch(e_4,hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3),e_4,pk(sk_NS_2)))))) at {64} in copy a_2
+
+out(c, (~M_39,~M_40)) with ~M_39 = e_4, ~M_40 = hmac(hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3),e_4,pk(sk_NS_2))))),(LABEL_CONFIRM,e_4,hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3),pk(sk_NS_2))))) at {65} in copy a_2
+
+in(c, (~M_2,~M_40)) with ~M_2 = e_4, ~M_40 = hmac(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2))))),(LABEL_CONFIRM,e_4,hash((encaps_ct(pk(sk_NS_2),r_3),pk(sk_NS_2))))) at {38} in copy a
+
+event ED_Accepts_Epoch(e_4,hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2)))))) at {40} in copy a (goal)
+
+The event ED_Accepts_Epoch(e_4,hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2)))))) is executed at {40} in copy a.
+A trace has been found.
+RESULT not event(ED_Accepts_Epoch(e_2,k)) is false.
+-- Query not event(NS_Erases_PrevEpoch(e_2,k)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 132 rules (49 with conclusion selected). Queue: 33 rules.
+400 rules inserted. Base: 167 rules (55 with conclusion selected). Queue: 13 rules.
+Starting query not event(NS_Erases_PrevEpoch(e_2,k))
+goal reachable: event(NS_Erases_PrevEpoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[])))))))
+Abbreviations:
+e_2 = e[!1 = @sid]
+r_1 = r[!1 = @sid]
+
+Derivation:
+Abbreviations:
+e_2 = e[!1 = @sid]
+r_1 = r[!1 = @sid]
+idx3_2 = idx3[!1 = @sid]
+g3_2 = g3[!1 = @sid]
+idx1_2 = idx1[!1 = @sid]
+g1_2 = g1[!1 = @sid]
+e_3 = e[!1 = @sid_1]
+idx1_3 = idx1[!1 = @sid_1]
+g1_3 = g1[!1 = @sid_1]
+r_2 = r[!1 = @sid_1]
+
+1. The message (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) may be sent to the attacker at output {26}.
+attacker((LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))))).
+
+2. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 7-proj-7-tuple the attacker may obtain trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))).
+attacker(trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+
+3. The message (LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) may be sent to the attacker at output {26}.
+attacker((LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))))).
+
+4. By 3, the attacker may know (LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_3,idx1_3,g1_3,rlnc_encode(encaps_ct(pk(sk_NS[]),r_2),g1_3),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 6-proj-7-tuple the attacker may obtain aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]).
+attacker(aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])).
+
+5. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 5-proj-7-tuple the attacker may obtain rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2).
+attacker(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2)).
+
+6. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 4-proj-7-tuple the attacker may obtain g1_2.
+attacker(g1_2).
+
+7. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 3-proj-7-tuple the attacker may obtain idx1_2.
+attacker(idx1_2).
+
+8. By 1, the attacker may know (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+Using the function 2-proj-7-tuple the attacker may obtain e_2.
+attacker(e_2).
+
+9. Using the function LABEL_MODE_A the attacker may obtain LABEL_MODE_A.
+attacker(LABEL_MODE_A).
+
+10. By 9, the attacker may know LABEL_MODE_A.
+By 8, the attacker may know e_2.
+By 7, the attacker may know idx1_2.
+By 6, the attacker may know g1_2.
+By 5, the attacker may know rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2).
+By 4, the attacker may know aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]).
+By 2, the attacker may know trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))).
+Using the function 7-tuple the attacker may obtain (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))).
+attacker((LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[])))))).
+
+11. The message (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))) may be sent to the attacker at output {37}.
+attacker((LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))))).
+
+12. By 11, the attacker may know (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+Using the function 6-proj-6-tuple the attacker may obtain trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))).
+attacker(trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+
+13. By 11, the attacker may know (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+Using the function 5-proj-6-tuple the attacker may obtain rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2).
+attacker(rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)).
+
+14. By 11, the attacker may know (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+Using the function 4-proj-6-tuple the attacker may obtain g3_2.
+attacker(g3_2).
+
+15. By 11, the attacker may know (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+Using the function 3-proj-6-tuple the attacker may obtain idx3_2.
+attacker(idx3_2).
+
+16. Using the function LABEL_MODE_D the attacker may obtain LABEL_MODE_D.
+attacker(LABEL_MODE_D).
+
+17. By 16, the attacker may know LABEL_MODE_D.
+By 8, the attacker may know e_2.
+By 15, the attacker may know idx3_2.
+By 14, the attacker may know g3_2.
+By 13, the attacker may know rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2).
+By 12, the attacker may know trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))).
+Using the function 6-tuple the attacker may obtain (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))).
+attacker((LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2)))))).
+
+18. The message (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) that the attacker may have by 10 may be received at input {50}.
+The message (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))) that the attacker may have by 17 may be received at input {55}.
+So the message (e_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[])))))) may be sent to the attacker at output {65}.
+attacker((e_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[]))))))).
+
+19. By 18, the attacker may know (e_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[])))))).
+Using the function 2-proj-2-tuple the attacker may obtain hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[]))))).
+attacker(hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[])))))).
+
+20. By 8, the attacker may know e_2.
+By 19, the attacker may know hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[]))))).
+Using the function 2-tuple the attacker may obtain (e_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[])))))).
+attacker((e_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[]))))))).
+
+21. The message (e_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_2,hash((encaps_ct(pk(sk_NS[]),r_1),pk(sk_NS[])))))) that the attacker may have by 20 may be received at input {38}.
+So the message (LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[]),trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_MAC),(LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[]))))) may be sent to the attacker at output {43}.
+attacker((LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[]),trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_MAC),(LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[])))))).
+
+22. By 21, the attacker may know (LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[]),trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_MAC),(LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[]))))).
+Using the function 4-proj-4-tuple the attacker may obtain trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_MAC),(LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[])))).
+attacker(trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_MAC),(LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[]))))).
+
+23. By 21, the attacker may know (LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[]),trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_MAC),(LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[]))))).
+Using the function 3-proj-4-tuple the attacker may obtain aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[]).
+attacker(aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[])).
+
+24. Using the function LABEL_EPOCH_NEXT the attacker may obtain LABEL_EPOCH_NEXT.
+attacker(LABEL_EPOCH_NEXT).
+
+25. By 24, the attacker may know LABEL_EPOCH_NEXT.
+By 8, the attacker may know e_2.
+By 23, the attacker may know aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[]).
+By 22, the attacker may know trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_MAC),(LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[])))).
+Using the function 4-tuple the attacker may obtain (LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[]),trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_MAC),(LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[]))))).
+attacker((LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[]),trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_MAC),(LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[])))))).
+
+26. The message (LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_A,e_2,idx1_2,g1_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g1_2),aead_enc(hkdf_expand(K_init[],LABEL_APP),secret_telem_modeA[]))))) that the attacker may have by 10 may be received at input {50}.
+The message (LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(LABEL_MODE_D,e_2,idx3_2,g3_2,rlnc_encode(encaps_ct(pk(sk_NS[]),r_1),g3_2))))) that the attacker may have by 17 may be received at input {55}.
+The message (LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[]),trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_MAC),(LABEL_EPOCH_NEXT,e_2,aead_enc(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))),LABEL_APP),secret_payload_next[]))))) that the attacker may have by 25 may be received at input {71}.
+So event NS_Erases_PrevEpoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[])))))) may be executed at {73}.
+event(NS_Erases_PrevEpoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))))).
+
+27. By 26, event(NS_Erases_PrevEpoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))))).
+The goal is reached, represented in the following fact:
+event(NS_Erases_PrevEpoch(e_2,hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r_1),hash((encaps_ct(pk(sk_NS[]),r_1),e_2,pk(sk_NS[]))))))).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+new sk_NS: skey creating sk_NS_2 at {1}
+
+out(c, ~M) with ~M = pk(sk_NS_2) at {3}
+
+new K_init: key creating K_init_1 at {4}
+
+new e: bitstring creating e_4 at {7} in copy a
+
+new r: kem_rand creating r_3 at {8} in copy a
+
+new g1: coeff creating g1_4 at {9} in copy a
+
+new g2: coeff creating g2_2 at {10} in copy a
+
+new g3: coeff creating g3_3 at {11} in copy a
+
+new idx1: bitstring creating idx1_4 at {12} in copy a
+
+new idx2: bitstring creating idx2_2 at {13} in copy a
+
+new idx3: bitstring creating idx3_3 at {14} in copy a
+
+event ED_Sends_Telemetry(e_4,secret_telem_modeA) at {24} in copy a
+
+event ED_Sends_Symbol(e_4,idx1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4)) at {25} in copy a
+
+out(c, (~M_1,~M_2,~M_3,~M_4,~M_5,~M_6,~M_7)) with ~M_1 = LABEL_MODE_A, ~M_2 = e_4, ~M_3 = idx1_4, ~M_4 = g1_4, ~M_5 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4), ~M_6 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_7 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_4,idx1_4,g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {26} in copy a
+
+event ED_Sends_Symbol(e_4,idx2_2,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_2)) at {28} in copy a
+
+out(c, (~M_8,~M_9,~M_10,~M_11,~M_12,~M_13)) with ~M_8 = LABEL_MODE_D, ~M_9 = e_4, ~M_10 = idx2_2, ~M_11 = g2_2, ~M_12 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_2), ~M_13 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx2_2,g2_2,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g2_2)))) at {29} in copy a
+
+event K_next_contains(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2)))))) at {31} in copy a
+
+event ED_Sends_Symbol(e_4,idx3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3)) at {36} in copy a
+
+out(c, (~M_14,~M_15,~M_16,~M_17,~M_18,~M_19)) with ~M_14 = LABEL_MODE_D, ~M_15 = e_4, ~M_16 = idx3_3, ~M_17 = g3_3, ~M_18 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3), ~M_19 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx3_3,g3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3)))) at {37} in copy a
+
+new e: bitstring creating e_5 at {7} in copy a_1
+
+new r: kem_rand creating r_4 at {8} in copy a_1
+
+new g1: coeff creating g1_5 at {9} in copy a_1
+
+new g2: coeff creating g2_3 at {10} in copy a_1
+
+new g3: coeff creating g3_4 at {11} in copy a_1
+
+new idx1: bitstring creating idx1_5 at {12} in copy a_1
+
+new idx2: bitstring creating idx2_3 at {13} in copy a_1
+
+new idx3: bitstring creating idx3_4 at {14} in copy a_1
+
+event ED_Sends_Telemetry(e_5,secret_telem_modeA) at {24} in copy a_1
+
+event ED_Sends_Symbol(e_5,idx1_5,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g1_5)) at {25} in copy a_1
+
+out(c, (~M_20,~M_21,~M_22,~M_23,~M_24,~M_25,~M_26)) with ~M_20 = LABEL_MODE_A, ~M_21 = e_5, ~M_22 = idx1_5, ~M_23 = g1_5, ~M_24 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g1_5), ~M_25 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_26 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_5,idx1_5,g1_5,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g1_5),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {26} in copy a_1
+
+event ED_Sends_Symbol(e_5,idx2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g2_3)) at {28} in copy a_1
+
+out(c, (~M_27,~M_28,~M_29,~M_30,~M_31,~M_32)) with ~M_27 = LABEL_MODE_D, ~M_28 = e_5, ~M_29 = idx2_3, ~M_30 = g2_3, ~M_31 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g2_3), ~M_32 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_5,idx2_3,g2_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g2_3)))) at {29} in copy a_1
+
+event K_next_contains(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_4),hash((encaps_ct(pk(sk_NS_2),r_4),e_5,pk(sk_NS_2)))))) at {31} in copy a_1
+
+event ED_Sends_Symbol(e_5,idx3_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g3_4)) at {36} in copy a_1
+
+out(c, (~M_33,~M_34,~M_35,~M_36,~M_37,~M_38)) with ~M_33 = LABEL_MODE_D, ~M_34 = e_5, ~M_35 = idx3_4, ~M_36 = g3_4, ~M_37 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g3_4), ~M_38 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_5,idx3_4,g3_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_4),g3_4)))) at {37} in copy a_1
+
+in(c, (LABEL_MODE_A,~M_2,~M_3,~M_4,~M_5,~M_6,~M_7)) with ~M_2 = e_4, ~M_3 = idx1_4, ~M_4 = g1_4, ~M_5 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4), ~M_6 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_7 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_4,idx1_4,g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {50} in copy a_2
+
+event NS_Accepts_Symbol(e_4,idx1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4)) at {52} in copy a_2
+
+event NS_Accepts_Telemetry(e_4,secret_telem_modeA) at {54} in copy a_2
+
+in(c, (LABEL_MODE_D,~M_2,~M_16,~M_17,~M_18,~M_19)) with ~M_2 = e_4, ~M_16 = idx3_3, ~M_17 = g3_3, ~M_18 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3), ~M_19 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx3_3,g3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3)))) at {55} in copy a_2
+
+event NS_Accepts_Symbol(e_4,idx3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3)) at {57} in copy a_2
+
+event K_next_contains(hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3),e_4,pk(sk_NS_2)))))) at {61} in copy a_2
+
+event NS_Commits_Epoch(e_4,hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3),e_4,pk(sk_NS_2)))))) at {64} in copy a_2
+
+out(c, (~M_39,~M_40)) with ~M_39 = e_4, ~M_40 = hmac(hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3),e_4,pk(sk_NS_2))))),(LABEL_CONFIRM,e_4,hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3),pk(sk_NS_2))))) at {65} in copy a_2
+
+in(c, (~M_2,~M_40)) with ~M_2 = e_4, ~M_40 = hmac(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2))))),(LABEL_CONFIRM,e_4,hash((encaps_ct(pk(sk_NS_2),r_3),pk(sk_NS_2))))) at {38} in copy a
+
+event ED_Accepts_Epoch(e_4,hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2)))))) at {40} in copy a
+
+out(c, (~M_41,~M_42,~M_43,~M_44)) with ~M_41 = LABEL_EPOCH_NEXT, ~M_42 = e_4, ~M_43 = aead_enc(hkdf_expand(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2))))),LABEL_APP),secret_payload_next), ~M_44 = trunc4(hmac(hkdf_expand(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2))))),LABEL_MAC),(LABEL_EPOCH_NEXT,e_4,aead_enc(hkdf_expand(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2))))),LABEL_APP),secret_payload_next)))) at {43} in copy a
+
+in(c, (LABEL_MODE_A,~M_2,~M_3,~M_4,~M_5,~M_6,~M_7)) with ~M_2 = e_4, ~M_3 = idx1_4, ~M_4 = g1_4, ~M_5 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4), ~M_6 = aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA), ~M_7 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_A,e_4,idx1_4,g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),aead_enc(hkdf_expand(K_init_1,LABEL_APP),secret_telem_modeA)))) at {50} in copy a_3
+
+event NS_Accepts_Symbol(e_4,idx1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4)) at {52} in copy a_3
+
+event NS_Accepts_Telemetry(e_4,secret_telem_modeA) at {54} in copy a_3
+
+in(c, (LABEL_MODE_D,~M_2,~M_16,~M_17,~M_18,~M_19)) with ~M_2 = e_4, ~M_16 = idx3_3, ~M_17 = g3_3, ~M_18 = rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3), ~M_19 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(LABEL_MODE_D,e_4,idx3_3,g3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3)))) at {55} in copy a_3
+
+event NS_Accepts_Symbol(e_4,idx3_3,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3)) at {57} in copy a_3
+
+event K_next_contains(hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3),e_4,pk(sk_NS_2)))))) at {61} in copy a_3
+
+event NS_Commits_Epoch(e_4,hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3),e_4,pk(sk_NS_2)))))) at {64} in copy a_3
+
+out(c, (~M_45,~M_46)) with ~M_45 = e_4, ~M_46 = hmac(hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3),e_4,pk(sk_NS_2))))),(LABEL_CONFIRM,e_4,hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3),pk(sk_NS_2))))) at {65} in copy a_3
+
+in(c, (LABEL_EPOCH_NEXT,~M_2,~M_43,~M_44)) with ~M_2 = e_4, ~M_43 = aead_enc(hkdf_expand(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2))))),LABEL_APP),secret_payload_next), ~M_44 = trunc4(hmac(hkdf_expand(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2))))),LABEL_MAC),(LABEL_EPOCH_NEXT,e_4,aead_enc(hkdf_expand(hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2))))),LABEL_APP),secret_payload_next)))) at {71} in copy a_3
+
+event NS_Erases_PrevEpoch(e_4,hkdf_extract(K_init_1,(decaps(sk_NS_2,rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3)),hash((rlnc_decode(rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g1_4),g1_4,rlnc_encode(encaps_ct(pk(sk_NS_2),r_3),g3_3),g3_3),e_4,pk(sk_NS_2)))))) at {73} in copy a_3 (goal)
+
+The event NS_Erases_PrevEpoch(e_4,hkdf_extract(K_init_1,(encaps_ss(pk(sk_NS_2),r_3),hash((encaps_ct(pk(sk_NS_2),r_3),e_4,pk(sk_NS_2)))))) is executed at {73} in copy a_3.
+A trace has been found.
+RESULT not event(NS_Erases_PrevEpoch(e_2,k)) is false.
+
+--------------------------------------------------------------
+Verification summary:
+
+Query secret K_next_1,K_next is true.
+
+Query not attacker(secret_payload_next[]) is true.
+
+Query not attacker(secret_telem_modeA[]) is true.
+
+Query inj-event(ED_Accepts_Epoch(e_2,k)) ==> inj-event(NS_Commits_Epoch(e_2,k)) is true.
+
+Query event(NS_Accepts_Symbol(e_2,idx,sym)) ==> event(ED_Sends_Symbol(e_2,idx,sym)) is true.
+
+Query event(NS_Accepts_Telemetry(e_2,t)) ==> event(ED_Sends_Telemetry(e_2,t)) is true.
+
+Query event(NS_Reemits_KeyConfirm(e_2,k)) ==> event(NS_Commits_Epoch(e_2,k)) is true.
+
+Query event(NS_Erases_PrevEpoch(e_2,k)) ==> event(ED_Accepts_Epoch(e_2,k)) is true.
+
+Query not event(ED_Sends_Symbol(e_2,idx,sym)) is false.
+
+Query not event(NS_Accepts_Symbol(e_2,idx,sym)) is false.
+
+Query not event(NS_Commits_Epoch(e_2,k)) is false.
+
+Query not event(NS_Reemits_KeyConfirm(e_2,k)) is false.
+
+Query not event(ED_Accepts_Epoch(e_2,k)) is false.
+
+Query not event(NS_Erases_PrevEpoch(e_2,k)) is false.
+
+--------------------------------------------------------------
+
+
+=== pq_drift_fs.pv (48.5 ms) ===
+Linear part: No equation.
+Convergent part:
+decaps(sk,encaps_ct(pk(sk),r)) = encaps_ss(pk(sk),r)
+Completing equations...
+Completed equations:
+decaps(sk,encaps_ct(pk(sk),r)) = encaps_ss(pk(sk),r)
+Process 0 (that is, the initial process):
+{1}new sk_NS: skey;
+{2}let pk_NS: pkey = pk(sk_NS) in
+{3}out(c, pk_NS);
+{4}new K_init: key;
+(
+    {5}!
+    {6}let K_init_1: key = K_init in
+    {7}new e0: bitstring;
+    {8}new r0: kem_rand;
+    {9}let ct0: kem_ct = encaps_ct(pk_NS,r0) in
+    {10}let ss0: kem_ss = encaps_ss(pk_NS,r0) in
+    {11}let mac0: tag32 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(e0,ct0))) in
+    {12}out(c, (e0,ct0,mac0));
+    {13}let K_e0: key = hkdf_extract(K_init_1,(ss0,hash((ct0,e0,pk_NS)))) in
+    {14}in(c, (=e0,tag0: tag256));
+    {15}if (tag0 = hmac(K_e0,(LABEL_CONFIRM,e0,hash((ct0,pk_NS))))) then
+    {16}out(c, aead_enc(hkdf_expand(K_e0,LABEL_APP),secret_past_payload));
+    {17}event FS_Epoch0_Done(e0);
+    {18}new e1: bitstring;
+    {19}new r1: kem_rand;
+    {20}let ct1: kem_ct = encaps_ct(pk_NS,r1) in
+    {21}let ss1: kem_ss = encaps_ss(pk_NS,r1) in
+    {22}let mac1: tag32 = trunc4(hmac(hkdf_expand(K_e0,LABEL_MAC),(e1,ct1))) in
+    {23}out(c, (e1,ct1,mac1));
+    {24}let K_e1: key = hkdf_extract(K_e0,(ss1,hash((ct1,e1,pk_NS)))) in
+    {25}in(c, (=e1,tag1: tag256));
+    {26}if (tag1 = hmac(K_e1,(LABEL_CONFIRM,e1,hash((ct1,pk_NS))))) then
+    {27}phase 1;
+    {28}event FS_StateLeaked(K_e1);
+    {29}out(c, K_e1)
+) | (
+    {30}!
+    {31}let K_init_2: key = K_init in
+    {32}let sk_NS_1: skey = sk_NS in
+    {33}let pk_NS_1: pkey = pk(sk_NS_1) in
+    {34}in(c, (e0_1: bitstring,ct0_1: kem_ct,mac0_1: tag32));
+    {35}if (mac0_1 = trunc4(hmac(hkdf_expand(K_init_2,LABEL_MAC),(e0_1,ct0_1)))) then
+    {36}let ss0_1: kem_ss = decaps(sk_NS_1,ct0_1) in
+    {37}let K_e0_1: key = hkdf_extract(K_init_2,(ss0_1,hash((ct0_1,e0_1,pk_NS_1)))) in
+    {38}out(c, (e0_1,hmac(K_e0_1,(LABEL_CONFIRM,e0_1,hash((ct0_1,pk_NS_1))))));
+    {39}in(c, (e1_1: bitstring,ct1_1: kem_ct,mac1_1: tag32));
+    {40}if (mac1_1 = trunc4(hmac(hkdf_expand(K_e0_1,LABEL_MAC),(e1_1,ct1_1)))) then
+    {41}let ss1_1: kem_ss = decaps(sk_NS_1,ct1_1) in
+    {42}let K_e1_1: key = hkdf_extract(K_e0_1,(ss1_1,hash((ct1_1,e1_1,pk_NS_1)))) in
+    {43}out(c, (e1_1,hmac(K_e1_1,(LABEL_CONFIRM,e1_1,hash((ct1_1,pk_NS_1))))))
+)
+
+--  Process 1 (that is, process 0, with let moved downwards):
+{1}new sk_NS: skey;
+{2}let pk_NS: pkey = pk(sk_NS) in
+{3}out(c, pk_NS);
+{4}new K_init: key;
+(
+    {5}!
+    {7}new e0: bitstring;
+    {8}new r0: kem_rand;
+    {9}let ct0: kem_ct = encaps_ct(pk_NS,r0) in
+    {6}let K_init_1: key = K_init in
+    {11}let mac0: tag32 = trunc4(hmac(hkdf_expand(K_init_1,LABEL_MAC),(e0,ct0))) in
+    {12}out(c, (e0,ct0,mac0));
+    {14}in(c, (=e0,tag0: tag256));
+    {10}let ss0: kem_ss = encaps_ss(pk_NS,r0) in
+    {13}let K_e0: key = hkdf_extract(K_init_1,(ss0,hash((ct0,e0,pk_NS)))) in
+    {15}if (tag0 = hmac(K_e0,(LABEL_CONFIRM,e0,hash((ct0,pk_NS))))) then
+    {16}out(c, aead_enc(hkdf_expand(K_e0,LABEL_APP),secret_past_payload));
+    {17}event FS_Epoch0_Done(e0);
+    {18}new e1: bitstring;
+    {19}new r1: kem_rand;
+    {20}let ct1: kem_ct = encaps_ct(pk_NS,r1) in
+    {22}let mac1: tag32 = trunc4(hmac(hkdf_expand(K_e0,LABEL_MAC),(e1,ct1))) in
+    {23}out(c, (e1,ct1,mac1));
+    {25}in(c, (=e1,tag1: tag256));
+    {21}let ss1: kem_ss = encaps_ss(pk_NS,r1) in
+    {24}let K_e1: key = hkdf_extract(K_e0,(ss1,hash((ct1,e1,pk_NS)))) in
+    {26}if (tag1 = hmac(K_e1,(LABEL_CONFIRM,e1,hash((ct1,pk_NS))))) then
+    {27}phase 1;
+    {28}event FS_StateLeaked(K_e1);
+    {29}out(c, K_e1)
+) | (
+    {30}!
+    {34}in(c, (e0_1: bitstring,ct0_1: kem_ct,mac0_1: tag32));
+    {31}let K_init_2: key = K_init in
+    {35}if (mac0_1 = trunc4(hmac(hkdf_expand(K_init_2,LABEL_MAC),(e0_1,ct0_1)))) then
+    {32}let sk_NS_1: skey = sk_NS in
+    {36}let ss0_1: kem_ss = decaps(sk_NS_1,ct0_1) in
+    {33}let pk_NS_1: pkey = pk(sk_NS_1) in
+    {37}let K_e0_1: key = hkdf_extract(K_init_2,(ss0_1,hash((ct0_1,e0_1,pk_NS_1)))) in
+    {38}out(c, (e0_1,hmac(K_e0_1,(LABEL_CONFIRM,e0_1,hash((ct0_1,pk_NS_1))))));
+    {39}in(c, (e1_1: bitstring,ct1_1: kem_ct,mac1_1: tag32));
+    {40}if (mac1_1 = trunc4(hmac(hkdf_expand(K_e0_1,LABEL_MAC),(e1_1,ct1_1)))) then
+    {41}let ss1_1: kem_ss = decaps(sk_NS_1,ct1_1) in
+    {42}let K_e1_1: key = hkdf_extract(K_e0_1,(ss1_1,hash((ct1_1,e1_1,pk_NS_1)))) in
+    {43}out(c, (e1_1,hmac(K_e1_1,(LABEL_CONFIRM,e1_1,hash((ct1_1,pk_NS_1))))))
+)
+
+-- Query not attacker_p1(secret_past_payload[]) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 152 rules (56 with conclusion selected). Queue: 23 rules.
+Starting query not attacker_p1(secret_past_payload[])
+RESULT not attacker_p1(secret_past_payload[]) is true.
+-- Query not event(FS_Epoch0_Done(e)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 149 rules (57 with conclusion selected). Queue: 22 rules.
+Starting query not event(FS_Epoch0_Done(e))
+goal reachable: event(FS_Epoch0_Done(e0_2))
+Abbreviations:
+e0_2 = e0[!1 = @sid]
+
+Derivation:
+Abbreviations:
+e0_2 = e0[!1 = @sid]
+r0_1 = r0[!1 = @sid]
+
+1. The message (e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1))))) may be sent to the attacker at output {12}.
+attacker((e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1)))))).
+
+2. By 1, the attacker may know (e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1))))).
+Using the function 3-proj-3-tuple the attacker may obtain trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1)))).
+attacker(trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1))))).
+
+3. By 1, the attacker may know (e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1))))).
+Using the function 2-proj-3-tuple the attacker may obtain encaps_ct(pk(sk_NS[]),r0_1).
+attacker(encaps_ct(pk(sk_NS[]),r0_1)).
+
+4. By 1, the attacker may know (e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1))))).
+Using the function 1-proj-3-tuple the attacker may obtain e0_2.
+attacker(e0_2).
+
+5. By 4, the attacker may know e0_2.
+By 3, the attacker may know encaps_ct(pk(sk_NS[]),r0_1).
+By 2, the attacker may know trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1)))).
+Using the function 3-tuple the attacker may obtain (e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1))))).
+attacker((e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1)))))).
+
+6. The message (e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1))))) that the attacker may have by 5 may be received at input {34}.
+So the message (e0_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[])))))) may be sent to the attacker at output {38}.
+attacker((e0_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[]))))))).
+
+7. By 6, the attacker may know (e0_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[])))))).
+Using the function 2-proj-2-tuple the attacker may obtain hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[]))))).
+attacker(hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[])))))).
+
+8. By 4, the attacker may know e0_2.
+By 7, the attacker may know hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[]))))).
+Using the function 2-tuple the attacker may obtain (e0_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[])))))).
+attacker((e0_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[]))))))).
+
+9. The message (e0_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[])))))) that the attacker may have by 8 may be received at input {14}.
+So event FS_Epoch0_Done(e0_2) may be executed at {17}.
+event(FS_Epoch0_Done(e0_2)).
+
+10. By 9, event(FS_Epoch0_Done(e0_2)).
+The goal is reached, represented in the following fact:
+event(FS_Epoch0_Done(e0_2)).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+new sk_NS: skey creating sk_NS_2 at {1}
+
+out(c, ~M) with ~M = pk(sk_NS_2) at {3}
+
+new K_init: key creating K_init_3 at {4}
+
+new e0: bitstring creating e0_3 at {7} in copy a
+
+new r0: kem_rand creating r0_2 at {8} in copy a
+
+out(c, (~M_1,~M_2,~M_3)) with ~M_1 = e0_3, ~M_2 = encaps_ct(pk(sk_NS_2),r0_2), ~M_3 = trunc4(hmac(hkdf_expand(K_init_3,LABEL_MAC),(e0_3,encaps_ct(pk(sk_NS_2),r0_2)))) at {12} in copy a
+
+in(c, (~M_1,~M_2,~M_3)) with ~M_1 = e0_3, ~M_2 = encaps_ct(pk(sk_NS_2),r0_2), ~M_3 = trunc4(hmac(hkdf_expand(K_init_3,LABEL_MAC),(e0_3,encaps_ct(pk(sk_NS_2),r0_2)))) at {34} in copy a_1
+
+out(c, (~M_4,~M_5)) with ~M_4 = e0_3, ~M_5 = hmac(hkdf_extract(K_init_3,(decaps(sk_NS_2,encaps_ct(pk(sk_NS_2),r0_2)),hash((encaps_ct(pk(sk_NS_2),r0_2),e0_3,pk(sk_NS_2))))),(LABEL_CONFIRM,e0_3,hash((encaps_ct(pk(sk_NS_2),r0_2),pk(sk_NS_2))))) at {38} in copy a_1
+
+in(c, (~M_1,~M_5)) with ~M_1 = e0_3, ~M_5 = hmac(hkdf_extract(K_init_3,(encaps_ss(pk(sk_NS_2),r0_2),hash((encaps_ct(pk(sk_NS_2),r0_2),e0_3,pk(sk_NS_2))))),(LABEL_CONFIRM,e0_3,hash((encaps_ct(pk(sk_NS_2),r0_2),pk(sk_NS_2))))) at {14} in copy a
+
+out(c, ~M_6) with ~M_6 = aead_enc(hkdf_expand(hkdf_extract(K_init_3,(encaps_ss(pk(sk_NS_2),r0_2),hash((encaps_ct(pk(sk_NS_2),r0_2),e0_3,pk(sk_NS_2))))),LABEL_APP),secret_past_payload) at {16} in copy a
+
+event FS_Epoch0_Done(e0_3) at {17} in copy a (goal)
+
+The event FS_Epoch0_Done(e0_3) is executed at {17} in copy a.
+A trace has been found.
+RESULT not event(FS_Epoch0_Done(e)) is false.
+-- Query not event(FS_StateLeaked(k)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 153 rules (56 with conclusion selected). Queue: 22 rules.
+Starting query not event(FS_StateLeaked(k))
+goal reachable: event(FS_StateLeaked(hkdf_extract(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(encaps_ss(pk(sk_NS[]),r1_1),hash((encaps_ct(pk(sk_NS[]),r1_1),e1_2,pk(sk_NS[])))))))
+Abbreviations:
+r0_1 = r0[!1 = @sid]
+e0_2 = e0[!1 = @sid]
+r1_1 = r1[tag0 = hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[]))))),!1 = @sid]
+e1_2 = e1[tag0 = hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[]))))),!1 = @sid]
+
+Derivation:
+Abbreviations:
+r0_1 = r0[!1 = @sid]
+e0_2 = e0[!1 = @sid]
+r1_1 = r1[tag0 = hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[]))))),!1 = @sid]
+e1_2 = e1[tag0 = hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[]))))),!1 = @sid]
+
+1. The message (e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1))))) may be sent to the attacker at output {12}.
+attacker((e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1)))))).
+
+2. By 1, the attacker may know (e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1))))).
+Using the function 3-proj-3-tuple the attacker may obtain trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1)))).
+attacker(trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1))))).
+
+3. By 1, the attacker may know (e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1))))).
+Using the function 2-proj-3-tuple the attacker may obtain encaps_ct(pk(sk_NS[]),r0_1).
+attacker(encaps_ct(pk(sk_NS[]),r0_1)).
+
+4. By 1, the attacker may know (e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1))))).
+Using the function 1-proj-3-tuple the attacker may obtain e0_2.
+attacker(e0_2).
+
+5. By 4, the attacker may know e0_2.
+By 3, the attacker may know encaps_ct(pk(sk_NS[]),r0_1).
+By 2, the attacker may know trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1)))).
+Using the function 3-tuple the attacker may obtain (e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1))))).
+attacker((e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1)))))).
+
+6. The message (e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1))))) that the attacker may have by 5 may be received at input {34}.
+So the message (e0_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[])))))) may be sent to the attacker at output {38}.
+attacker((e0_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[]))))))).
+
+7. By 6, the attacker may know (e0_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[])))))).
+Using the function 2-proj-2-tuple the attacker may obtain hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[]))))).
+attacker(hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[])))))).
+
+8. By 4, the attacker may know e0_2.
+By 7, the attacker may know hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[]))))).
+Using the function 2-tuple the attacker may obtain (e0_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[])))))).
+attacker((e0_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[]))))))).
+
+9. The message (e0_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[])))))) that the attacker may have by 8 may be received at input {14}.
+So the message (e1_2,encaps_ct(pk(sk_NS[]),r1_1),trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),LABEL_MAC),(e1_2,encaps_ct(pk(sk_NS[]),r1_1))))) may be sent to the attacker at output {23}.
+attacker((e1_2,encaps_ct(pk(sk_NS[]),r1_1),trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),LABEL_MAC),(e1_2,encaps_ct(pk(sk_NS[]),r1_1)))))).
+
+10. By 9, the attacker may know (e1_2,encaps_ct(pk(sk_NS[]),r1_1),trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),LABEL_MAC),(e1_2,encaps_ct(pk(sk_NS[]),r1_1))))).
+Using the function 3-proj-3-tuple the attacker may obtain trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),LABEL_MAC),(e1_2,encaps_ct(pk(sk_NS[]),r1_1)))).
+attacker(trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),LABEL_MAC),(e1_2,encaps_ct(pk(sk_NS[]),r1_1))))).
+
+11. By 9, the attacker may know (e1_2,encaps_ct(pk(sk_NS[]),r1_1),trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),LABEL_MAC),(e1_2,encaps_ct(pk(sk_NS[]),r1_1))))).
+Using the function 2-proj-3-tuple the attacker may obtain encaps_ct(pk(sk_NS[]),r1_1).
+attacker(encaps_ct(pk(sk_NS[]),r1_1)).
+
+12. By 9, the attacker may know (e1_2,encaps_ct(pk(sk_NS[]),r1_1),trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),LABEL_MAC),(e1_2,encaps_ct(pk(sk_NS[]),r1_1))))).
+Using the function 1-proj-3-tuple the attacker may obtain e1_2.
+attacker(e1_2).
+
+13. By 12, the attacker may know e1_2.
+By 11, the attacker may know encaps_ct(pk(sk_NS[]),r1_1).
+By 10, the attacker may know trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),LABEL_MAC),(e1_2,encaps_ct(pk(sk_NS[]),r1_1)))).
+Using the function 3-tuple the attacker may obtain (e1_2,encaps_ct(pk(sk_NS[]),r1_1),trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),LABEL_MAC),(e1_2,encaps_ct(pk(sk_NS[]),r1_1))))).
+attacker((e1_2,encaps_ct(pk(sk_NS[]),r1_1),trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),LABEL_MAC),(e1_2,encaps_ct(pk(sk_NS[]),r1_1)))))).
+
+14. The message (e0_2,encaps_ct(pk(sk_NS[]),r0_1),trunc4(hmac(hkdf_expand(K_init[],LABEL_MAC),(e0_2,encaps_ct(pk(sk_NS[]),r0_1))))) that the attacker may have by 5 may be received at input {34}.
+The message (e1_2,encaps_ct(pk(sk_NS[]),r1_1),trunc4(hmac(hkdf_expand(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),LABEL_MAC),(e1_2,encaps_ct(pk(sk_NS[]),r1_1))))) that the attacker may have by 13 may be received at input {39}.
+So the message (e1_2,hmac(hkdf_extract(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(encaps_ss(pk(sk_NS[]),r1_1),hash((encaps_ct(pk(sk_NS[]),r1_1),e1_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e1_2,hash((encaps_ct(pk(sk_NS[]),r1_1),pk(sk_NS[])))))) may be sent to the attacker at output {43}.
+attacker((e1_2,hmac(hkdf_extract(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(encaps_ss(pk(sk_NS[]),r1_1),hash((encaps_ct(pk(sk_NS[]),r1_1),e1_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e1_2,hash((encaps_ct(pk(sk_NS[]),r1_1),pk(sk_NS[]))))))).
+
+15. By 14, the attacker may know (e1_2,hmac(hkdf_extract(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(encaps_ss(pk(sk_NS[]),r1_1),hash((encaps_ct(pk(sk_NS[]),r1_1),e1_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e1_2,hash((encaps_ct(pk(sk_NS[]),r1_1),pk(sk_NS[])))))).
+Using the function 2-proj-2-tuple the attacker may obtain hmac(hkdf_extract(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(encaps_ss(pk(sk_NS[]),r1_1),hash((encaps_ct(pk(sk_NS[]),r1_1),e1_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e1_2,hash((encaps_ct(pk(sk_NS[]),r1_1),pk(sk_NS[]))))).
+attacker(hmac(hkdf_extract(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(encaps_ss(pk(sk_NS[]),r1_1),hash((encaps_ct(pk(sk_NS[]),r1_1),e1_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e1_2,hash((encaps_ct(pk(sk_NS[]),r1_1),pk(sk_NS[])))))).
+
+16. By 12, the attacker may know e1_2.
+By 15, the attacker may know hmac(hkdf_extract(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(encaps_ss(pk(sk_NS[]),r1_1),hash((encaps_ct(pk(sk_NS[]),r1_1),e1_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e1_2,hash((encaps_ct(pk(sk_NS[]),r1_1),pk(sk_NS[]))))).
+Using the function 2-tuple the attacker may obtain (e1_2,hmac(hkdf_extract(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(encaps_ss(pk(sk_NS[]),r1_1),hash((encaps_ct(pk(sk_NS[]),r1_1),e1_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e1_2,hash((encaps_ct(pk(sk_NS[]),r1_1),pk(sk_NS[])))))).
+attacker((e1_2,hmac(hkdf_extract(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(encaps_ss(pk(sk_NS[]),r1_1),hash((encaps_ct(pk(sk_NS[]),r1_1),e1_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e1_2,hash((encaps_ct(pk(sk_NS[]),r1_1),pk(sk_NS[]))))))).
+
+17. The message (e0_2,hmac(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e0_2,hash((encaps_ct(pk(sk_NS[]),r0_1),pk(sk_NS[])))))) that the attacker may have by 8 may be received at input {14}.
+The message (e1_2,hmac(hkdf_extract(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(encaps_ss(pk(sk_NS[]),r1_1),hash((encaps_ct(pk(sk_NS[]),r1_1),e1_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e1_2,hash((encaps_ct(pk(sk_NS[]),r1_1),pk(sk_NS[])))))) that the attacker may have by 16 may be received at input {25}.
+So event FS_StateLeaked(hkdf_extract(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(encaps_ss(pk(sk_NS[]),r1_1),hash((encaps_ct(pk(sk_NS[]),r1_1),e1_2,pk(sk_NS[])))))) may be executed at {28}.
+event(FS_StateLeaked(hkdf_extract(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(encaps_ss(pk(sk_NS[]),r1_1),hash((encaps_ct(pk(sk_NS[]),r1_1),e1_2,pk(sk_NS[]))))))).
+
+18. By 17, event(FS_StateLeaked(hkdf_extract(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(encaps_ss(pk(sk_NS[]),r1_1),hash((encaps_ct(pk(sk_NS[]),r1_1),e1_2,pk(sk_NS[]))))))).
+The goal is reached, represented in the following fact:
+event(FS_StateLeaked(hkdf_extract(hkdf_extract(K_init[],(encaps_ss(pk(sk_NS[]),r0_1),hash((encaps_ct(pk(sk_NS[]),r0_1),e0_2,pk(sk_NS[]))))),(encaps_ss(pk(sk_NS[]),r1_1),hash((encaps_ct(pk(sk_NS[]),r1_1),e1_2,pk(sk_NS[]))))))).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+new sk_NS: skey creating sk_NS_2 at {1}
+
+out(c, ~M) with ~M = pk(sk_NS_2) at {3}
+
+new K_init: key creating K_init_3 at {4}
+
+new e0: bitstring creating e0_3 at {7} in copy a
+
+new r0: kem_rand creating r0_2 at {8} in copy a
+
+out(c, (~M_1,~M_2,~M_3)) with ~M_1 = e0_3, ~M_2 = encaps_ct(pk(sk_NS_2),r0_2), ~M_3 = trunc4(hmac(hkdf_expand(K_init_3,LABEL_MAC),(e0_3,encaps_ct(pk(sk_NS_2),r0_2)))) at {12} in copy a
+
+in(c, (~M_1,~M_2,~M_3)) with ~M_1 = e0_3, ~M_2 = encaps_ct(pk(sk_NS_2),r0_2), ~M_3 = trunc4(hmac(hkdf_expand(K_init_3,LABEL_MAC),(e0_3,encaps_ct(pk(sk_NS_2),r0_2)))) at {34} in copy a_1
+
+out(c, (~M_4,~M_5)) with ~M_4 = e0_3, ~M_5 = hmac(hkdf_extract(K_init_3,(decaps(sk_NS_2,encaps_ct(pk(sk_NS_2),r0_2)),hash((encaps_ct(pk(sk_NS_2),r0_2),e0_3,pk(sk_NS_2))))),(LABEL_CONFIRM,e0_3,hash((encaps_ct(pk(sk_NS_2),r0_2),pk(sk_NS_2))))) at {38} in copy a_1
+
+in(c, (~M_1,~M_5)) with ~M_1 = e0_3, ~M_5 = hmac(hkdf_extract(K_init_3,(encaps_ss(pk(sk_NS_2),r0_2),hash((encaps_ct(pk(sk_NS_2),r0_2),e0_3,pk(sk_NS_2))))),(LABEL_CONFIRM,e0_3,hash((encaps_ct(pk(sk_NS_2),r0_2),pk(sk_NS_2))))) at {14} in copy a
+
+out(c, ~M_6) with ~M_6 = aead_enc(hkdf_expand(hkdf_extract(K_init_3,(encaps_ss(pk(sk_NS_2),r0_2),hash((encaps_ct(pk(sk_NS_2),r0_2),e0_3,pk(sk_NS_2))))),LABEL_APP),secret_past_payload) at {16} in copy a
+
+event FS_Epoch0_Done(e0_3) at {17} in copy a
+
+new e1: bitstring creating e1_3 at {18} in copy a
+
+new r1: kem_rand creating r1_2 at {19} in copy a
+
+out(c, (~M_7,~M_8,~M_9)) with ~M_7 = e1_3, ~M_8 = encaps_ct(pk(sk_NS_2),r1_2), ~M_9 = trunc4(hmac(hkdf_expand(hkdf_extract(K_init_3,(encaps_ss(pk(sk_NS_2),r0_2),hash((encaps_ct(pk(sk_NS_2),r0_2),e0_3,pk(sk_NS_2))))),LABEL_MAC),(e1_3,encaps_ct(pk(sk_NS_2),r1_2)))) at {23} in copy a
+
+in(c, (~M_7,~M_8,~M_9)) with ~M_7 = e1_3, ~M_8 = encaps_ct(pk(sk_NS_2),r1_2), ~M_9 = trunc4(hmac(hkdf_expand(hkdf_extract(K_init_3,(encaps_ss(pk(sk_NS_2),r0_2),hash((encaps_ct(pk(sk_NS_2),r0_2),e0_3,pk(sk_NS_2))))),LABEL_MAC),(e1_3,encaps_ct(pk(sk_NS_2),r1_2)))) at {39} in copy a_1
+
+out(c, (~M_10,~M_11)) with ~M_10 = e1_3, ~M_11 = hmac(hkdf_extract(hkdf_extract(K_init_3,(decaps(sk_NS_2,encaps_ct(pk(sk_NS_2),r0_2)),hash((encaps_ct(pk(sk_NS_2),r0_2),e0_3,pk(sk_NS_2))))),(decaps(sk_NS_2,encaps_ct(pk(sk_NS_2),r1_2)),hash((encaps_ct(pk(sk_NS_2),r1_2),e1_3,pk(sk_NS_2))))),(LABEL_CONFIRM,e1_3,hash((encaps_ct(pk(sk_NS_2),r1_2),pk(sk_NS_2))))) at {43} in copy a_1
+
+in(c, (~M_7,~M_11)) with ~M_7 = e1_3, ~M_11 = hmac(hkdf_extract(hkdf_extract(K_init_3,(encaps_ss(pk(sk_NS_2),r0_2),hash((encaps_ct(pk(sk_NS_2),r0_2),e0_3,pk(sk_NS_2))))),(encaps_ss(pk(sk_NS_2),r1_2),hash((encaps_ct(pk(sk_NS_2),r1_2),e1_3,pk(sk_NS_2))))),(LABEL_CONFIRM,e1_3,hash((encaps_ct(pk(sk_NS_2),r1_2),pk(sk_NS_2))))) at {25} in copy a
+
+in(c, (~M_1,~M_2,~M_3)) with ~M_1 = e0_3, ~M_2 = encaps_ct(pk(sk_NS_2),r0_2), ~M_3 = trunc4(hmac(hkdf_expand(K_init_3,LABEL_MAC),(e0_3,encaps_ct(pk(sk_NS_2),r0_2)))) at {34} in copy a_2
+
+out(c, (~M_12,~M_13)) with ~M_12 = e0_3, ~M_13 = hmac(hkdf_extract(K_init_3,(decaps(sk_NS_2,encaps_ct(pk(sk_NS_2),r0_2)),hash((encaps_ct(pk(sk_NS_2),r0_2),e0_3,pk(sk_NS_2))))),(LABEL_CONFIRM,e0_3,hash((encaps_ct(pk(sk_NS_2),r0_2),pk(sk_NS_2))))) at {38} in copy a_2
+
+event FS_StateLeaked(hkdf_extract(hkdf_extract(K_init_3,(encaps_ss(pk(sk_NS_2),r0_2),hash((encaps_ct(pk(sk_NS_2),r0_2),e0_3,pk(sk_NS_2))))),(encaps_ss(pk(sk_NS_2),r1_2),hash((encaps_ct(pk(sk_NS_2),r1_2),e1_3,pk(sk_NS_2)))))) at {28} in copy a (goal)
+
+The event FS_StateLeaked(hkdf_extract(hkdf_extract(K_init_3,(encaps_ss(pk(sk_NS_2),r0_2),hash((encaps_ct(pk(sk_NS_2),r0_2),e0_3,pk(sk_NS_2))))),(encaps_ss(pk(sk_NS_2),r1_2),hash((encaps_ct(pk(sk_NS_2),r1_2),e1_3,pk(sk_NS_2)))))) is executed at {28} in copy a.
+A trace has been found.
+RESULT not event(FS_StateLeaked(k)) is false.
+
+--------------------------------------------------------------
+Verification summary:
+
+Query not attacker_p1(secret_past_payload[]) is true.
+
+Query not event(FS_Epoch0_Done(e)) is false.
+
+Query not event(FS_StateLeaked(k)) is false.
+
+--------------------------------------------------------------
+
+
+=== pq_drift_pcs.pv (26.9 ms) ===
+Linear part: No equation.
+Convergent part:
+decaps(sk,encaps_ct(pk(sk),r)) = encaps_ss(pk(sk),r)
+Completing equations...
+Completed equations:
+decaps(sk,encaps_ct(pk(sk),r)) = encaps_ss(pk(sk),r)
+Process 0 (that is, the initial process):
+{1}new sk_NS: skey;
+{2}let pk_NS: pkey = pk(sk_NS) in
+{3}out(c, pk_NS);
+{4}new K_curr: key;
+(
+    {5}!
+    {6}let K_curr_1: key = K_curr in
+    {7}event PCS_StateCompromised(K_curr_1);
+    {8}out(c, K_curr_1);
+    {9}phase 1;
+    {10}new e_heal: bitstring;
+    {11}new r_heal: kem_rand;
+    {12}let ct_heal: kem_ct = encaps_ct(pk_NS,r_heal) in
+    {13}let ss_heal: kem_ss = encaps_ss(pk_NS,r_heal) in
+    {14}let mac_heal: tag32 = trunc4(hmac(hkdf_expand(K_curr_1,LABEL_MAC),(e_heal,ct_heal))) in
+    {15}out(c, (e_heal,ct_heal,mac_heal));
+    {16}let K_healed: key = hkdf_extract(K_curr_1,(ss_heal,hash((ct_heal,e_heal,pk_NS)))) in
+    {17}in(c, (=e_heal,tag_heal: tag256));
+    {18}if (tag_heal = hmac(K_healed,(LABEL_CONFIRM,e_heal,hash((ct_heal,pk_NS))))) then
+    {19}event PCS_Healed(e_heal,K_healed);
+    {20}out(c, aead_enc(hkdf_expand(K_healed,LABEL_APP),secret_future_payload))
+) | (
+    {21}!
+    {22}let K_curr_2: key = K_curr in
+    {23}let sk_NS_1: skey = sk_NS in
+    {24}let pk_NS_1: pkey = pk(sk_NS_1) in
+    {25}phase 1;
+    {26}in(c, (e_heal_1: bitstring,ct_heal_1: kem_ct,mac_heal_1: tag32));
+    {27}if (mac_heal_1 = trunc4(hmac(hkdf_expand(K_curr_2,LABEL_MAC),(e_heal_1,ct_heal_1)))) then
+    {28}let ss_heal_1: kem_ss = decaps(sk_NS_1,ct_heal_1) in
+    {29}let K_healed_1: key = hkdf_extract(K_curr_2,(ss_heal_1,hash((ct_heal_1,e_heal_1,pk_NS_1)))) in
+    {30}out(c, (e_heal_1,hmac(K_healed_1,(LABEL_CONFIRM,e_heal_1,hash((ct_heal_1,pk_NS_1))))))
+)
+
+--  Process 1 (that is, process 0, with let moved downwards):
+{1}new sk_NS: skey;
+{2}let pk_NS: pkey = pk(sk_NS) in
+{3}out(c, pk_NS);
+{4}new K_curr: key;
+(
+    {5}!
+    {6}let K_curr_1: key = K_curr in
+    {7}event PCS_StateCompromised(K_curr_1);
+    {8}out(c, K_curr_1);
+    {9}phase 1;
+    {10}new e_heal: bitstring;
+    {11}new r_heal: kem_rand;
+    {12}let ct_heal: kem_ct = encaps_ct(pk_NS,r_heal) in
+    {14}let mac_heal: tag32 = trunc4(hmac(hkdf_expand(K_curr_1,LABEL_MAC),(e_heal,ct_heal))) in
+    {15}out(c, (e_heal,ct_heal,mac_heal));
+    {17}in(c, (=e_heal,tag_heal: tag256));
+    {13}let ss_heal: kem_ss = encaps_ss(pk_NS,r_heal) in
+    {16}let K_healed: key = hkdf_extract(K_curr_1,(ss_heal,hash((ct_heal,e_heal,pk_NS)))) in
+    {18}if (tag_heal = hmac(K_healed,(LABEL_CONFIRM,e_heal,hash((ct_heal,pk_NS))))) then
+    {19}event PCS_Healed(e_heal,K_healed);
+    {20}out(c, aead_enc(hkdf_expand(K_healed,LABEL_APP),secret_future_payload))
+) | (
+    {21}!
+    {25}phase 1;
+    {26}in(c, (e_heal_1: bitstring,ct_heal_1: kem_ct,mac_heal_1: tag32));
+    {22}let K_curr_2: key = K_curr in
+    {27}if (mac_heal_1 = trunc4(hmac(hkdf_expand(K_curr_2,LABEL_MAC),(e_heal_1,ct_heal_1)))) then
+    {23}let sk_NS_1: skey = sk_NS in
+    {28}let ss_heal_1: kem_ss = decaps(sk_NS_1,ct_heal_1) in
+    {24}let pk_NS_1: pkey = pk(sk_NS_1) in
+    {29}let K_healed_1: key = hkdf_extract(K_curr_2,(ss_heal_1,hash((ct_heal_1,e_heal_1,pk_NS_1)))) in
+    {30}out(c, (e_heal_1,hmac(K_healed_1,(LABEL_CONFIRM,e_heal_1,hash((ct_heal_1,pk_NS_1))))))
+)
+
+-- Query not attacker_p1(secret_future_payload[]) in process 1.
+Translating the process into Horn clauses...
+Completing...
+Starting query not attacker_p1(secret_future_payload[])
+RESULT not attacker_p1(secret_future_payload[]) is true.
+-- Query not event(PCS_StateCompromised(k)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+Starting query not event(PCS_StateCompromised(k))
+goal reachable: event(PCS_StateCompromised(K_curr[]))
+
+Derivation:
+
+1. Event PCS_StateCompromised(K_curr[]) may be executed at {7}.
+event(PCS_StateCompromised(K_curr[])).
+
+2. By 1, event(PCS_StateCompromised(K_curr[])).
+The goal is reached, represented in the following fact:
+event(PCS_StateCompromised(K_curr[])).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+new sk_NS: skey creating sk_NS_2 at {1}
+
+out(c, ~M) with ~M = pk(sk_NS_2) at {3}
+
+new K_curr: key creating K_curr_3 at {4}
+
+event PCS_StateCompromised(K_curr_3) at {7} in copy a (goal)
+
+The event PCS_StateCompromised(K_curr_3) is executed at {7} in copy a.
+A trace has been found.
+RESULT not event(PCS_StateCompromised(k)) is false.
+-- Query not event(PCS_Healed(e,k)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+Starting query not event(PCS_Healed(e,k))
+goal reachable: event(PCS_Healed(e_heal_2,hkdf_extract(K_curr[],(encaps_ss(pk(sk_NS[]),r_heal_1),hash((encaps_ct(pk(sk_NS[]),r_heal_1),e_heal_2,pk(sk_NS[])))))))
+Abbreviations:
+e_heal_2 = e_heal[!1 = @sid]
+r_heal_1 = r_heal[!1 = @sid]
+
+Derivation:
+Abbreviations:
+e_heal_2 = e_heal[!1 = @sid]
+r_heal_1 = r_heal[!1 = @sid]
+
+1. The message (e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1),trunc4(hmac(hkdf_expand(K_curr[],LABEL_MAC),(e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1))))) may be sent to the attacker in phase 1 at output {15}.
+attacker_p1((e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1),trunc4(hmac(hkdf_expand(K_curr[],LABEL_MAC),(e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1)))))).
+
+2. By 1, the attacker may know (e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1),trunc4(hmac(hkdf_expand(K_curr[],LABEL_MAC),(e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1))))) in phase 1.
+Using the function 2-proj-3-tuple the attacker may obtain encaps_ct(pk(sk_NS[]),r_heal_1) in phase 1.
+attacker_p1(encaps_ct(pk(sk_NS[]),r_heal_1)).
+
+3. By 1, the attacker may know (e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1),trunc4(hmac(hkdf_expand(K_curr[],LABEL_MAC),(e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1))))) in phase 1.
+Using the function 1-proj-3-tuple the attacker may obtain e_heal_2 in phase 1.
+attacker_p1(e_heal_2).
+
+4. By 3, the attacker may know e_heal_2 in phase 1.
+By 2, the attacker may know encaps_ct(pk(sk_NS[]),r_heal_1) in phase 1.
+Using the function 2-tuple the attacker may obtain (e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1)) in phase 1.
+attacker_p1((e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1))).
+
+5. Using the function LABEL_MAC the attacker may obtain LABEL_MAC in phase 1.
+attacker_p1(LABEL_MAC).
+
+6. The message K_curr[] may be sent to the attacker at output {8}.
+attacker(K_curr[]).
+
+7. By 6, the attacker may know K_curr[].
+So the attacker may know K_curr[] in phase 1.
+attacker_p1(K_curr[]).
+
+8. By 7, the attacker may know K_curr[] in phase 1.
+By 5, the attacker may know LABEL_MAC in phase 1.
+Using the function hkdf_expand the attacker may obtain hkdf_expand(K_curr[],LABEL_MAC) in phase 1.
+attacker_p1(hkdf_expand(K_curr[],LABEL_MAC)).
+
+9. By 8, the attacker may know hkdf_expand(K_curr[],LABEL_MAC) in phase 1.
+By 4, the attacker may know (e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1)) in phase 1.
+Using the function hmac the attacker may obtain hmac(hkdf_expand(K_curr[],LABEL_MAC),(e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1))) in phase 1.
+attacker_p1(hmac(hkdf_expand(K_curr[],LABEL_MAC),(e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1)))).
+
+10. By 9, the attacker may know hmac(hkdf_expand(K_curr[],LABEL_MAC),(e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1))) in phase 1.
+Using the function trunc4 the attacker may obtain trunc4(hmac(hkdf_expand(K_curr[],LABEL_MAC),(e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1)))) in phase 1.
+attacker_p1(trunc4(hmac(hkdf_expand(K_curr[],LABEL_MAC),(e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1))))).
+
+11. By 3, the attacker may know e_heal_2 in phase 1.
+By 2, the attacker may know encaps_ct(pk(sk_NS[]),r_heal_1) in phase 1.
+By 10, the attacker may know trunc4(hmac(hkdf_expand(K_curr[],LABEL_MAC),(e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1)))) in phase 1.
+Using the function 3-tuple the attacker may obtain (e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1),trunc4(hmac(hkdf_expand(K_curr[],LABEL_MAC),(e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1))))) in phase 1.
+attacker_p1((e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1),trunc4(hmac(hkdf_expand(K_curr[],LABEL_MAC),(e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1)))))).
+
+12. The message (e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1),trunc4(hmac(hkdf_expand(K_curr[],LABEL_MAC),(e_heal_2,encaps_ct(pk(sk_NS[]),r_heal_1))))) that the attacker may have in phase 1 by 11 may be received at input {26}.
+So the message (e_heal_2,hmac(hkdf_extract(K_curr[],(encaps_ss(pk(sk_NS[]),r_heal_1),hash((encaps_ct(pk(sk_NS[]),r_heal_1),e_heal_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_heal_2,hash((encaps_ct(pk(sk_NS[]),r_heal_1),pk(sk_NS[])))))) may be sent to the attacker in phase 1 at output {30}.
+attacker_p1((e_heal_2,hmac(hkdf_extract(K_curr[],(encaps_ss(pk(sk_NS[]),r_heal_1),hash((encaps_ct(pk(sk_NS[]),r_heal_1),e_heal_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_heal_2,hash((encaps_ct(pk(sk_NS[]),r_heal_1),pk(sk_NS[]))))))).
+
+13. By 12, the attacker may know (e_heal_2,hmac(hkdf_extract(K_curr[],(encaps_ss(pk(sk_NS[]),r_heal_1),hash((encaps_ct(pk(sk_NS[]),r_heal_1),e_heal_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_heal_2,hash((encaps_ct(pk(sk_NS[]),r_heal_1),pk(sk_NS[])))))) in phase 1.
+Using the function 2-proj-2-tuple the attacker may obtain hmac(hkdf_extract(K_curr[],(encaps_ss(pk(sk_NS[]),r_heal_1),hash((encaps_ct(pk(sk_NS[]),r_heal_1),e_heal_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_heal_2,hash((encaps_ct(pk(sk_NS[]),r_heal_1),pk(sk_NS[]))))) in phase 1.
+attacker_p1(hmac(hkdf_extract(K_curr[],(encaps_ss(pk(sk_NS[]),r_heal_1),hash((encaps_ct(pk(sk_NS[]),r_heal_1),e_heal_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_heal_2,hash((encaps_ct(pk(sk_NS[]),r_heal_1),pk(sk_NS[])))))).
+
+14. By 3, the attacker may know e_heal_2 in phase 1.
+By 13, the attacker may know hmac(hkdf_extract(K_curr[],(encaps_ss(pk(sk_NS[]),r_heal_1),hash((encaps_ct(pk(sk_NS[]),r_heal_1),e_heal_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_heal_2,hash((encaps_ct(pk(sk_NS[]),r_heal_1),pk(sk_NS[]))))) in phase 1.
+Using the function 2-tuple the attacker may obtain (e_heal_2,hmac(hkdf_extract(K_curr[],(encaps_ss(pk(sk_NS[]),r_heal_1),hash((encaps_ct(pk(sk_NS[]),r_heal_1),e_heal_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_heal_2,hash((encaps_ct(pk(sk_NS[]),r_heal_1),pk(sk_NS[])))))) in phase 1.
+attacker_p1((e_heal_2,hmac(hkdf_extract(K_curr[],(encaps_ss(pk(sk_NS[]),r_heal_1),hash((encaps_ct(pk(sk_NS[]),r_heal_1),e_heal_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_heal_2,hash((encaps_ct(pk(sk_NS[]),r_heal_1),pk(sk_NS[]))))))).
+
+15. The message (e_heal_2,hmac(hkdf_extract(K_curr[],(encaps_ss(pk(sk_NS[]),r_heal_1),hash((encaps_ct(pk(sk_NS[]),r_heal_1),e_heal_2,pk(sk_NS[]))))),(LABEL_CONFIRM,e_heal_2,hash((encaps_ct(pk(sk_NS[]),r_heal_1),pk(sk_NS[])))))) that the attacker may have in phase 1 by 14 may be received at input {17}.
+So event PCS_Healed(e_heal_2,hkdf_extract(K_curr[],(encaps_ss(pk(sk_NS[]),r_heal_1),hash((encaps_ct(pk(sk_NS[]),r_heal_1),e_heal_2,pk(sk_NS[])))))) may be executed at {19}.
+event(PCS_Healed(e_heal_2,hkdf_extract(K_curr[],(encaps_ss(pk(sk_NS[]),r_heal_1),hash((encaps_ct(pk(sk_NS[]),r_heal_1),e_heal_2,pk(sk_NS[]))))))).
+
+16. By 15, event(PCS_Healed(e_heal_2,hkdf_extract(K_curr[],(encaps_ss(pk(sk_NS[]),r_heal_1),hash((encaps_ct(pk(sk_NS[]),r_heal_1),e_heal_2,pk(sk_NS[]))))))).
+The goal is reached, represented in the following fact:
+event(PCS_Healed(e_heal_2,hkdf_extract(K_curr[],(encaps_ss(pk(sk_NS[]),r_heal_1),hash((encaps_ct(pk(sk_NS[]),r_heal_1),e_heal_2,pk(sk_NS[]))))))).
+
+
+A more detailed output of the traces is available with
+  set traceDisplay = long.
+
+new sk_NS: skey creating sk_NS_2 at {1}
+
+out(c, ~M) with ~M = pk(sk_NS_2) at {3}
+
+new K_curr: key creating K_curr_3 at {4}
+
+event PCS_StateCompromised(K_curr_3) at {7} in copy a
+
+out(c, ~M_1) with ~M_1 = K_curr_3 at {8} in copy a
+
+event PCS_StateCompromised(K_curr_3) at {7} in copy a_1
+
+out(c, ~M_2) with ~M_2 = K_curr_3 at {8} in copy a_1
+
+new e_heal: bitstring creating e_heal_3 at {10} in copy a
+
+new r_heal: kem_rand creating r_heal_2 at {11} in copy a
+
+out(c, (~M_3,~M_4,~M_5)) with ~M_3 = e_heal_3, ~M_4 = encaps_ct(pk(sk_NS_2),r_heal_2), ~M_5 = trunc4(hmac(hkdf_expand(K_curr_3,LABEL_MAC),(e_heal_3,encaps_ct(pk(sk_NS_2),r_heal_2)))) at {15} in copy a
+
+new e_heal: bitstring creating e_heal_4 at {10} in copy a_1
+
+new r_heal: kem_rand creating r_heal_3 at {11} in copy a_1
+
+out(c, (~M_6,~M_7,~M_8)) with ~M_6 = e_heal_4, ~M_7 = encaps_ct(pk(sk_NS_2),r_heal_3), ~M_8 = trunc4(hmac(hkdf_expand(K_curr_3,LABEL_MAC),(e_heal_4,encaps_ct(pk(sk_NS_2),r_heal_3)))) at {15} in copy a_1
+
+in(c, (~M_3,~M_4,trunc4(hmac(hkdf_expand(~M_1,LABEL_MAC),(~M_3,~M_4))))) with ~M_3 = e_heal_3, ~M_4 = encaps_ct(pk(sk_NS_2),r_heal_2), trunc4(hmac(hkdf_expand(~M_1,LABEL_MAC),(~M_3,~M_4))) = trunc4(hmac(hkdf_expand(K_curr_3,LABEL_MAC),(e_heal_3,encaps_ct(pk(sk_NS_2),r_heal_2)))) at {26} in copy a_2
+
+out(c, (~M_9,~M_10)) with ~M_9 = e_heal_3, ~M_10 = hmac(hkdf_extract(K_curr_3,(decaps(sk_NS_2,encaps_ct(pk(sk_NS_2),r_heal_2)),hash((encaps_ct(pk(sk_NS_2),r_heal_2),e_heal_3,pk(sk_NS_2))))),(LABEL_CONFIRM,e_heal_3,hash((encaps_ct(pk(sk_NS_2),r_heal_2),pk(sk_NS_2))))) at {30} in copy a_2
+
+in(c, (~M_3,~M_10)) with ~M_3 = e_heal_3, ~M_10 = hmac(hkdf_extract(K_curr_3,(encaps_ss(pk(sk_NS_2),r_heal_2),hash((encaps_ct(pk(sk_NS_2),r_heal_2),e_heal_3,pk(sk_NS_2))))),(LABEL_CONFIRM,e_heal_3,hash((encaps_ct(pk(sk_NS_2),r_heal_2),pk(sk_NS_2))))) at {17} in copy a
+
+event PCS_Healed(e_heal_3,hkdf_extract(K_curr_3,(encaps_ss(pk(sk_NS_2),r_heal_2),hash((encaps_ct(pk(sk_NS_2),r_heal_2),e_heal_3,pk(sk_NS_2)))))) at {19} in copy a (goal)
+
+The event PCS_Healed(e_heal_3,hkdf_extract(K_curr_3,(encaps_ss(pk(sk_NS_2),r_heal_2),hash((encaps_ct(pk(sk_NS_2),r_heal_2),e_heal_3,pk(sk_NS_2)))))) is executed at {19} in copy a.
+A trace has been found.
+RESULT not event(PCS_Healed(e,k)) is false.
+
+--------------------------------------------------------------
+Verification summary:
+
+Query not attacker_p1(secret_future_payload[]) is true.
+
+Query not event(PCS_StateCompromised(k)) is false.
+
+Query not event(PCS_Healed(e,k)) is false.
+
+--------------------------------------------------------------
+

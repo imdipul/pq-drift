@@ -1,0 +1,29 @@
+% Table II: ProVerif 2.05 Machine-Checked Formal Security Verification Results
+% Generated from exact ProVerif 2.05 runs logged in proverif_results.log
+\begin{table}[!t]
+\centering
+\caption{Machine-Checked \texttt{ProVerif}~2.05 Verification (Unbounded Sessions)}
+\label{tab:proverif}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabularx}{\columnwidth}{@{}lXcr@{}}
+\toprule
+\textbf{Property} & \textbf{\texttt{ProVerif} Query (Model File)} & \textbf{Res.} & \textbf{Time} \\
+\midrule
+Key Secrecy & \texttt{secret K\_next} (\texttt{pq\_drift.pv}) & \textbf{True} & \multirow{7}{*}{387\,ms} \\
+Mode-A Sec. & \texttt{not attacker(secret\_telem\_modeA)} & \textbf{True} & \\
+Key Confirm & \texttt{inj-event(ED\_Acc)==>NS\_Com} & \textbf{True} & \\
+Anti-DCE\textsuperscript{$\dagger$} & \texttt{event(NS\_Sym)==>ED\_Sym} & \textbf{True} & \\
+Mode-A Auth & \texttt{event(NS\_Tel)==>ED\_Tel} & \textbf{True} & \\
+Grace Re-emit & \texttt{event(NS\_Reemit)==>NS\_Com} & \textbf{True} & \\
+Safe Erasure & \texttt{event(NS\_Erase)==>ED\_Acc} & \textbf{True} & \\
+\midrule
+PQ-FS & \texttt{not attacker\_p1(past)} (\texttt{\_fs.pv}) & \textbf{True} & 49\,ms \\
+PQ-PCS & \texttt{not attacker\_p1(fut)} (\texttt{\_pcs.pv}) & \textbf{True} & 27\,ms \\
+\midrule
+Non-Vacuity & \texttt{not event($\cdot$)} (10 reachability checks) & \textbf{False}\textsuperscript{$\ddagger$} & (incl.) \\
+\bottomrule
+\end{tabularx}
+\vspace{1pt}
+{\raggedright\scriptsize\textsuperscript{$\dagger$}Concrete $2^{-32}$ early-drop DoS filter; epoch auth uses $256$-bit HKDF. \textsuperscript{$\ddagger$}Honest traces reach all states including downlink-erasure recovery (total: $462\,\text{ms}$).\par}
+\end{table}

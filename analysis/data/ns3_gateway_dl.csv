@@ -1,0 +1,17 @@
+band,scheme,sf,protocol,dl_bytes_per_node,dl_pkts_per_node,dl_airtime_s,n_max_per_hour
+EU868_g1_1pct,ML-KEM-512,7,bidirectional,940,4,1.4756,24
+EU868_g1_1pct,ML-KEM-512,7,pq_drift,17,1,0.0515,700
+EU868_g1_1pct,ML-KEM-512,12,bidirectional,1024,16,44.6956,0
+EU868_g1_1pct,ML-KEM-512,12,pq_drift,17,1,1.3189,28
+EU868_g1_1pct,ML-KEM-1024,7,bidirectional,1880,8,2.9512,12
+EU868_g1_1pct,ML-KEM-1024,7,pq_drift,17,1,0.0515,700
+EU868_g1_1pct,ML-KEM-1024,12,bidirectional,1984,31,86.5976,0
+EU868_g1_1pct,ML-KEM-1024,12,pq_drift,17,1,1.3189,28
+EU868_g3_10pct,ML-KEM-512,7,bidirectional,940,4,1.4756,244
+EU868_g3_10pct,ML-KEM-512,7,pq_drift,17,1,0.0515,6997
+EU868_g3_10pct,ML-KEM-512,12,bidirectional,1024,16,44.6956,8
+EU868_g3_10pct,ML-KEM-512,12,pq_drift,17,1,1.3189,273
+EU868_g3_10pct,ML-KEM-1024,7,bidirectional,1880,8,2.9512,122
+EU868_g3_10pct,ML-KEM-1024,7,pq_drift,17,1,0.0515,6997
+EU868_g3_10pct,ML-KEM-1024,12,bidirectional,1984,31,86.5976,4
+EU868_g3_10pct,ML-KEM-1024,12,pq_drift,17,1,1.3189,273

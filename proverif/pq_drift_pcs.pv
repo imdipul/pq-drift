@@ -1,0 +1,93 @@
+(* ========================================================================= *)
+(* PQ-DRIFT: Post-Quantum Post-Compromise Security (PQ-PCS) Model            *)
+(* Phase 0: Adversary compromises current device ratchet key K_curr          *)
+(*          (leaked directly on public channel c).                           *)
+(* Phase 1: Device & Server execute a fresh, uncompromised ML-KEM epoch      *)
+(*          (encapsulating fresh randomness r_heal to pk_NS) to derive       *)
+(*          K_healed = HKDF-Extract(K_curr, ss_heal || Hash(ct||e||pk_NS)).  *)
+(* Goal:    secret_future_payload protected under K_healed recovers full     *)
+(*          secrecy despite prior compromise of K_curr.                      *)
+(* ========================================================================= *)
+
+free c : channel.
+
+type skey.
+type pkey.
+type kem_rand.
+type kem_ct.
+type kem_ss.
+type key.
+type tag256.
+type tag32.
+
+fun pk(skey) : pkey.
+fun encaps_ct(pkey, kem_rand) : kem_ct.
+fun encaps_ss(pkey, kem_rand) : kem_ss.
+fun decaps(skey, kem_ct) : kem_ss.
+equation forall sk:skey, r:kem_rand;
+  decaps(sk, encaps_ct(pk(sk), r)) = encaps_ss(pk(sk), r).
+
+fun hash(bitstring) : bitstring.
+fun hkdf_extract(key, bitstring) : key.
+fun hkdf_expand(key, bitstring) : key.
+fun hmac(key, bitstring) : tag256.
+fun trunc4(tag256) : tag32.
+fun aead_enc(key, bitstring) : bitstring.
+reduc forall k:key, m:bitstring;
+  aead_dec(k, aead_enc(k, m)) = m.
+
+const LABEL_MAC     : bitstring.
+const LABEL_APP     : bitstring.
+const LABEL_CONFIRM : bitstring.
+
+event PCS_StateCompromised(key).
+event PCS_Healed(bitstring, key).
+
+free secret_future_payload : bitstring [private].
+
+(* PQ-PCS Query: Future epoch payload recovers secrecy after K_curr compromise *)
+query attacker(secret_future_payload).
+
+(* Non-vacuity reachability checks (MUST return false) *)
+query k:key; event(PCS_StateCompromised(k)).
+query e:bitstring, k:key; event(PCS_Healed(e, k)).
+
+let Device_PCS(K_curr:key, pk_NS:pkey) =
+  (* Adversary has compromised K_curr before the healing epoch *)
+  event PCS_StateCompromised(K_curr);
+  out(c, K_curr);
+
+  (* Healing epoch with fresh uncompromised ML-KEM randomness r_heal *)
+  phase 1;
+  new e_heal : bitstring;
+  new r_heal : kem_rand;
+  let ct_heal = encaps_ct(pk_NS, r_heal) in
+  let ss_heal = encaps_ss(pk_NS, r_heal) in
+  let mac_heal = trunc4(hmac(hkdf_expand(K_curr, LABEL_MAC), (e_heal, ct_heal))) in
+  out(c, (e_heal, ct_heal, mac_heal));
+
+  let K_healed = hkdf_extract(K_curr, (ss_heal, hash((ct_heal, e_heal, pk_NS)))) in
+  in(c, (=e_heal, tag_heal:tag256));
+  if tag_heal = hmac(K_healed, (LABEL_CONFIRM, e_heal, hash((ct_heal, pk_NS)))) then
+  (
+    event PCS_Healed(e_heal, K_healed);
+    out(c, aead_enc(hkdf_expand(K_healed, LABEL_APP), secret_future_payload))
+  ).
+
+let Server_PCS(K_curr:key, sk_NS:skey) =
+  let pk_NS = pk(sk_NS) in
+  phase 1;
+  in(c, (e_heal:bitstring, ct_heal:kem_ct, mac_heal:tag32));
+  if mac_heal = trunc4(hmac(hkdf_expand(K_curr, LABEL_MAC), (e_heal, ct_heal))) then
+  (
+    let ss_heal = decaps(sk_NS, ct_heal) in
+    let K_healed = hkdf_extract(K_curr, (ss_heal, hash((ct_heal, e_heal, pk_NS)))) in
+    out(c, (e_heal, hmac(K_healed, (LABEL_CONFIRM, e_heal, hash((ct_heal, pk_NS))))))
+  ).
+
+process
+  new sk_NS : skey;
+  let pk_NS = pk(sk_NS) in
+  out(c, pk_NS);
+  new K_curr : key;
+  ( (!Device_PCS(K_curr, pk_NS)) | (!Server_PCS(K_curr, sk_NS)) )
